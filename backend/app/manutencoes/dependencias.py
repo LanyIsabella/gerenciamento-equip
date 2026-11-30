@@ -1,6 +1,7 @@
 from app.database import get_db
 from app.equipamentos.repository import EquipamentoRepository
 from app.equipamentos.service import AtualizarEquipamentoService
+from app.observer.aviso_responsavel import AvisarResponsavel
 from app.observer.avisos import (
     LiberarEquipamentoAoEncerrar,
     PublicadorManutencaoEncerrada,
@@ -80,6 +81,7 @@ def obter_facade_encerramento(deps=Depends(_dependencias)):
         [
             LiberarEquipamentoAoEncerrar(equipamento_service),
             RegistrarEncerramentoNoLog(),
+            AvisarResponsavel(),
         ]
     )
     return EncerrarManutencaoFacade(
