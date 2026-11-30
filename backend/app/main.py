@@ -1,3 +1,5 @@
+import logging
+
 # Importa os modelos para registrar todos os relacionamentos no SQLAlchemy.
 from app.categoria.models import Categoria  # noqa: F401
 from app.equipamentos.models import Equipamento  # noqa: F401
@@ -11,6 +13,10 @@ from .equipamentos import controller as equipamentos_controller
 from .erros import ErroDeDominio
 from .manutencoes import controller as manutencoes_controller
 from .usuarios import controller as usuarios_controller
+
+# Mostra no terminal as mensagens do sistema (Decorator de log e Observer).
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("app").setLevel(logging.INFO)
 
 app = FastAPI(
     title="EquipControl",
