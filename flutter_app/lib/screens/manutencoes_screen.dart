@@ -8,6 +8,8 @@ import '../services/manutencoes_service.dart';
 import '../services/sessao_service.dart';
 import '../routes.dart';
 import '../widgets/app_shell.dart';
+import '../widgets/aviso.dart';
+import '../widgets/estados_da_lista.dart';
 import '../widgets/manutencao_form_dialog.dart';
 import '../widgets/status_badge.dart';
 
@@ -25,6 +27,7 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
   String equipamento = 'Todos os equipamentos';
   String tipo = _tipos.first;
   String status = _status.first;
+  late Future<String?> carregamento;
 
   ManutencoesService? get service => context.read<ManutencoesService?>();
   EquipamentosService? get equipamentos => context.read<EquipamentosService?>();
@@ -41,23 +44,42 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      equipamentos?.carregar();
-      _carregar();
+    carregamento = Future.microtask(() {
+      if (mounted) equipamentos?.carregar();
+      return _buscar();
     });
   }
 
-  Future<void> _carregar() {
+  /// Busca na API e devolve o erro da listagem, se houver.
+  Future<String?> _buscar() async {
+    final atual = mounted ? service : null;
+    if (atual == null) return null;
     final idEquipamento = equipamentos?.itens
         .where((item) => item.nome == equipamento)
         .map((item) => item.id)
         .firstOrNull;
-    return service?.carregar(
-          idEquipamento: idEquipamento,
-          tipo: tipo == _tipos.first ? null : tipo,
-          status: status == _status.first ? null : status,
-        ) ??
-        Future<void>.value();
+    await atual.carregar(
+      idEquipamento: idEquipamento,
+      tipo: tipo == _tipos.first ? null : tipo,
+      status: status == _status.first ? null : status,
+    );
+    return atual.erro;
+  }
+
+  void _recarregar() {
+    final novo = _buscar();
+    setState(() {
+      carregamento = novo;
+    });
+  }
+
+  String _mensagemListaVazia() {
+    final filtrando = equipamento != 'Todos os equipamentos' ||
+        tipo != _tipos.first ||
+        status != _status.first;
+    return filtrando
+        ? 'Nenhuma manutenção com os filtros escolhidos.'
+        : 'Nenhuma manutenção encontrada.';
   }
 
   @override
@@ -86,35 +108,41 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
             status: status,
             onEquipamento: (value) {
               setState(() => equipamento = value);
-              _carregar();
+              _recarregar();
             },
             onTipo: (value) {
               setState(() => tipo = value);
-              _carregar();
+              _recarregar();
             },
             onStatus: (value) {
               setState(() => status = value);
-              _carregar();
+              _recarregar();
             },
           ),
-          if (estado?.erro != null) _Erro(estado!.erro!),
-          if (estado?.carregando == true) const LinearProgressIndicator(),
           const SizedBox(height: 16),
-          if (itens.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: Text('Nenhuma manutenção encontrada.')),
-              ),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) => constraints.maxWidth < 820
-                  ? _Cards(itens, podeGerenciar, _abrirDetalhe,
-                      _abrirFormulario, _excluir, _encerrar)
-                  : _Tabela(itens, podeGerenciar, _abrirDetalhe,
-                      _abrirFormulario, _excluir, _encerrar),
-            ),
+          FutureBuilder<String?>(
+            future: carregamento,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final falha = snapshot.data;
+              if (falha != null) {
+                return ErroDaLista(
+                  mensagem: falha,
+                  aoTentarDeNovo: _recarregar,
+                );
+              }
+              if (itens.isEmpty) return ListaVazia(_mensagemListaVazia());
+              return LayoutBuilder(
+                builder: (context, constraints) => constraints.maxWidth < 820
+                    ? _Cards(itens, podeGerenciar, _abrirDetalhe,
+                        _abrirFormulario, _excluir, _encerrar)
+                    : _Tabela(itens, podeGerenciar, _abrirDetalhe,
+                        _abrirFormulario, _excluir, _encerrar),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -131,12 +159,18 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
         final sucesso = existente == null
             ? await service!.criar(dados)
             : await service!.atualizar(existente.id, dados);
+        if (!sucesso && mounted) {
+          avisar(context, 'Não deu para salvar.', erro: true);
+        }
         return sucesso
             ? null
             : service!.erro ?? 'Não foi possível salvar a manutenção.';
       },
     );
-    if (dados != null && mounted) _avisar('Manutenção salva com sucesso.');
+    if (dados != null && mounted) {
+      avisar(context, 'Manutenção salva com sucesso.');
+      _recarregar();
+    }
   }
 
   Future<void> _excluir(Manutencao manutencao) async {
@@ -159,11 +193,15 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
     );
     if (confirmar != true || !mounted || service == null) return;
     final sucesso = await service!.excluir(manutencao.id);
-    if (mounted) {
-      _avisar(sucesso
+    if (!mounted) return;
+    avisar(
+      context,
+      sucesso
           ? 'Manutenção excluída.'
-          : service!.erro ?? 'Não foi possível excluir.');
-    }
+          : service!.erro ?? 'Não foi possível excluir.',
+      erro: !sucesso,
+    );
+    if (sucesso) _recarregar();
   }
 
   Future<void> _encerrar(Manutencao manutencao) async {
@@ -172,21 +210,20 @@ class _ManutencoesScreenState extends State<ManutencoesScreen> {
           DateTime.now().toIso8601String().substring(0, 10),
         ) ??
         false;
-    if (mounted) {
-      _avisar(sucesso
+    if (!mounted) return;
+    avisar(
+      context,
+      sucesso
           ? 'Manutenção encerrada.'
-          : service?.erro ?? 'Não foi possível encerrar.');
-    }
+          : service?.erro ?? 'Não foi possível encerrar.',
+      erro: !sucesso,
+    );
+    if (sucesso) _recarregar();
   }
 
   void _abrirDetalhe(Manutencao manutencao) {
     Navigator.pushNamed(context, AppRoutes.manutencaoDetalhe,
         arguments: manutencao.id);
-  }
-
-  void _avisar(String mensagem) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensagem)));
   }
 }
 
@@ -327,17 +364,24 @@ class _TabelaState extends State<_Tabela> {
               ],
             ),
           ),
-          for (final item in widget.itens)
-            _LinhaTabela(
-              item: item,
-              podeGerenciar: widget.podeGerenciar,
-              expandida: expandida == item.id,
-              colunas: _colunas,
-              onDetalhes: () => widget.detalhes(item),
-              onEditar: () => widget.editar(item),
-              onExcluir: () => widget.excluir(item),
-              onEncerrar: () => widget.encerrar(item),
-            ),
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: widget.itens.length,
+            itemBuilder: (context, indice) {
+              final item = widget.itens[indice];
+              return _LinhaTabela(
+                item: item,
+                podeGerenciar: widget.podeGerenciar,
+                expandida: expandida == item.id,
+                colunas: _colunas,
+                onDetalhes: () => widget.detalhes(item),
+                onEditar: () => widget.editar(item),
+                onExcluir: () => widget.excluir(item),
+                onEncerrar: () => widget.encerrar(item),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -475,65 +519,67 @@ class _Cards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: itens
-          .map(
-            (item) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: itens.length,
+      itemBuilder: (context, indice) {
+        final item = itens[indice];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.only(right: 12),
-                          child: Icon(Icons.build_outlined),
-                        ),
-                        Expanded(
-                          child: Text(
-                            item.equipamento.nome,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusBadge(item.status),
-                      ],
+                    const Padding(
+                      padding: EdgeInsets.only(right: 12),
+                      child: Icon(Icons.build_outlined),
                     ),
-                    const SizedBox(height: 8),
-                    Text('${item.tipo} · ${formatarDataBr(item.dataAbertura)}'),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => detalhes(item),
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
-                        label: const Text('Ver detalhes'),
+                    Expanded(
+                      child: Text(
+                        item.equipamento.nome,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
-                    if (podeGerenciar) ...[
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: _Acoes(
-                          item,
-                          podeGerenciar,
-                          detalhes,
-                          editar,
-                          excluir,
-                          encerrar,
-                          mostrarDetalhes: false,
-                        ),
-                      ),
-                    ],
+                    const SizedBox(width: 8),
+                    StatusBadge(item.status),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text('${item.tipo} · ${formatarDataBr(item.dataAbertura)}'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => detalhes(item),
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: const Text('Ver detalhes'),
+                  ),
+                ),
+                if (podeGerenciar) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: _Acoes(
+                      item,
+                      podeGerenciar,
+                      detalhes,
+                      editar,
+                      excluir,
+                      encerrar,
+                      mostrarDetalhes: false,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          )
-          .toList(),
+          ),
+        );
+      },
     );
   }
 }
@@ -606,23 +652,6 @@ class _Detalhe extends StatelessWidget {
             TextSpan(text: value),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Erro extends StatelessWidget {
-  final String mensagem;
-
-  const _Erro(this.mensagem);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Text(
-        mensagem,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
       ),
     );
   }
