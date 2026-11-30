@@ -1,0 +1,16 @@
+# O que não entra na imagem da API
+.env
+.env.*
+**/.env
+*.db
+**/*.db
+**/__pycache__
+.git
+.pytest_cache
+node_modules
+flutter_app
+prototipo
+public
+backend/tests
+backend/conftest.py
+backend/encerramentos.txt

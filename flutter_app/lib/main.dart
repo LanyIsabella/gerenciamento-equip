@@ -13,11 +13,18 @@ import 'services/manutencoes_service.dart';
 import 'services/sessao_service.dart';
 import 'theme/app_theme.dart';
 
+// Na nuvem, o endereço vem de --dart-define=API_URL=...;
+// sem ele, vale a API da própria máquina.
+const enderecoDaApi = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'http://localhost:8000',
+);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final preferences = await SharedPreferences.getInstance();
-  final apiClient = ApiClient(baseUrl: 'http://localhost:8000');
+  final apiClient = ApiClient(baseUrl: enderecoDaApi);
   final authRepository = ApiAuthRepository(apiClient);
   final sessao = SessaoService(
     authRepository,

@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .config import settings
 from .equipamentos import controller as equipamentos_controller
 from .erros import ErroDeDominio
 from .manutencoes import controller as manutencoes_controller
@@ -47,7 +48,7 @@ def raiz():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[],
+    allow_origins=[settings.endereco_do_app],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=False,
     allow_methods=["*"],

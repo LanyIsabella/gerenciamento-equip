@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     database_url: str
     # Sem valor padrao: uma chave escrita no codigo seria publica.
     auth_secret: str
+    # Endereco do app publicado, liberado no CORS. Vazio na maquina local.
+    endereco_do_app: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
