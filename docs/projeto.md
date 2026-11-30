@@ -18,11 +18,11 @@ O recorte acadêmico é:
 | Cargo | Responsabilidade no domínio |
 |---|---|
 | Administrador | Pode cadastrar e alterar equipamentos e manutenções. |
-| Gerente | Pode administrar equipamentos conforme a política de equipamentos. |
-| Técnico | Pode registrar e tratar manutenções conforme a política de manutenções. |
+| Gerente | Pode cadastrar e alterar equipamentos. |
+| Técnico | Pode registrar e tratar manutenções. |
 | Visualizador | Consulta o sistema quando autorizado. |
 
-As permissões são verificadas no backend. O usuário autenticado também limita as listagens ao seu contexto.
+As permissões são verificadas no backend, em `backend/app/permissoes.py`. O usuário autenticado também limita as listagens ao seu contexto.
 
 ## Entidades principais
 
@@ -35,7 +35,7 @@ As permissões são verificadas no backend. O usuário autenticado também limit
 | `descricao` | texto | sim | Características e identificação complementar. |
 | `data_aquisicao` | data | sim | Data de aquisição. |
 | `patrimonio` | texto | sim | Identificador patrimonial normalizado e único. |
-| `status` | texto | sim | Estado operacional. |
+| `status` | lista | sim | `Ativo`, `Em Manutenção` ou `Inativo`. |
 | `id_categoria` | inteiro | sim | Categoria do equipamento. |
 | `id_responsavel` | inteiro | relacionado | Usuário responsável pelo registro/contexto. |
 
@@ -47,7 +47,7 @@ As permissões são verificadas no backend. O usuário autenticado também limit
 | `id_equipamento` | inteiro | sim | Equipamento atendido. |
 | `id_responsavel` | inteiro | relacionado | Usuário responsável pela manutenção. |
 | `descricao` | texto | sim | Serviço realizado ou problema identificado. |
-| `status` | texto | sim | Estado da manutenção. |
+| `status` | lista | sim | `Pendente`, `Em Andamento` ou `Concluída`. |
 | `tipo` | enum | sim | `Preventiva` ou `Corretiva`. |
 | `custo` | número | sim | Custo registrado. |
 | `data_abertura` | data | sim | Início do atendimento. |
@@ -75,7 +75,7 @@ As permissões são verificadas no backend. O usuário autenticado também limit
 
 - Equipamentos: busca por nome/patrimônio e filtros por categoria/status.
 - Manutenções: filtros por equipamento, tipo e status.
-- Encerramento: a Facade atualiza a manutenção e libera o equipamento relacionado.
+- Encerramento: a Facade atualiza a manutenção, avisa os interessados (o equipamento é liberado) e grava o histórico.
 
 ## Implementação arquitetural
 
@@ -83,4 +83,4 @@ As permissões são verificadas no backend. O usuário autenticado também limit
 Flutter/protótipo → Controller FastAPI → Service/Facade → Repository → SQLAlchemy/PostgreSQL
 ```
 
-As regras ficam nos Services e políticas; o banco fica nos Repositories; os Controllers recebem, delegam e respondem.
+As regras ficam nos Services e em `manutencoes/regras.py`; o banco fica nos Repositories; os Controllers recebem, delegam e respondem.

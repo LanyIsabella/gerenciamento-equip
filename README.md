@@ -23,7 +23,13 @@ Copie `.env.example` para `.env` e ajuste os valores:
 
 ```env
 DATABASE_URL=postgresql+psycopg://equipcontrol:sua_senha@localhost:5432/gerenciamento_equip
-AUTH_SECRET=uma-chave-secreta-de-desenvolvimento
+AUTH_SECRET=cole-aqui-uma-chave-longa-e-aleatoria
+```
+
+A `AUTH_SECRET` é obrigatória: sem ela a API não sobe. Para gerar uma:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 O arquivo `.env` não deve ser commitado.
@@ -61,7 +67,11 @@ Endereços:
 - Swagger: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
 
-O CORS está liberado para as portas locais usadas pelo desenvolvimento web.
+O CORS está liberado para as portas locais usadas pelo desenvolvimento web e,
+na nuvem, para o endereço informado em `ENDERECO_DO_APP`.
+
+As mensagens do sistema (registro das operações e avisos de encerramento)
+aparecem no terminal em que a API está rodando.
 
 ### Autenticação
 
@@ -107,6 +117,9 @@ DELETE /equipamentos/{id_equipamento}
 
 O parâmetro `busca` pesquisa por nome ou patrimônio. Também é possível filtrar por categoria e status.
 
+Nome, descrição e patrimônio são obrigatórios; o status é `Ativo`, `Em Manutenção` ou `Inativo`.
+Um equipamento com manutenções não pode ser excluído (409).
+
 ### Manutenções
 
 ```text
@@ -118,7 +131,11 @@ PATCH  /manutencoes/{id_manutencao}/encerrar
 DELETE /manutencoes/{id_manutencao}
 ```
 
-Os tipos aceitos são `Preventiva` e `Corretiva`. O encerramento usa o Facade, atualiza a manutenção e libera o equipamento relacionado.
+Os tipos aceitos são `Preventiva` e `Corretiva`; o status é `Pendente`, `Em Andamento` ou `Concluída`.
+O encerramento usa o Facade: atualiza a manutenção, avisa os interessados (o equipamento é liberado)
+e grava uma linha em `backend/encerramentos.txt`.
+
+As regras completas estão em [docs/regras-de-negocio.md](docs/regras-de-negocio.md).
 
 ## 4. Demonstrar a API pelo Swagger
 
@@ -148,7 +165,7 @@ As telas usam rotas nomeadas e as áreas protegidas passam pelo guarda de
 rotas. A sessão fica no `Provider`, e o token é salvo pelo repositório de
 `SharedPreferences`; ao recarregar a página, a sessão é restaurada quando o
 token ainda é aceito pela API. O menu lateral permite acessar início, perfil,
-equipamentos, manutenções, perfil e sair limpando a pilha de navegação e o
+equipamentos, manutenções e sair limpando a pilha de navegação e o
 token persistido.
 
 Na primeira execução:
@@ -169,7 +186,15 @@ flutter devices
 flutter run -d <id-do-dispositivo>
 ```
 
-O aplicativo usa `http://localhost:8000` como endereço da API. Em um emulador Android, troque o endereço para `http://10.0.2.2:8000` em `flutter_app/lib/main.dart`.
+O aplicativo usa `http://localhost:8000` como endereço da API. Para outro endereço, como o de um
+emulador Android, informe-o ao rodar:
+
+```bash
+flutter run --dart-define=API_URL=http://10.0.2.2:8000
+```
+
+As listas mostram quatro estados (carregando, erro com **Tentar de novo**, lista vazia e lista),
+pedem os dados de novo depois de cada operação e avisam o resultado em uma faixa verde ou vermelha.
 
 As telas de listagem abrem o detalhe por rota nomeada, passando o identificador
 do equipamento ou da manutenção em `arguments`. O detalhe faz uma nova busca
@@ -182,7 +207,8 @@ cd flutter_app
 flutter test
 ```
 
-Os testes usam um `FakeAuthRepository` e `SharedPreferences.setMockInitialValues`, portanto não dependem de uma API real nem de um aparelho. Eles verificam login, cadastro com entrada automática, armazenamento e restauração do token, expiração do token, erros de e-mail repetido/campo inválido, guarda de rotas, menu e logout.
+Os testes usam um `FakeAuthRepository` e `SharedPreferences.setMockInitialValues`, portanto não dependem de uma API real nem de um aparelho. Eles verificam login, cadastro com entrada automática, armazenamento e restauração do token, expiração do token, erros de e-mail repetido/campo inválido, guarda de rotas, menu e logout, os quatro estados da lista,
+a busca, o formulário e o diálogo de exclusão.
 
 ## 6.1. Testes do projeto
 
@@ -209,12 +235,41 @@ O primeiro ciclo do aplicativo está organizado no checklist abaixo. Os exemplos
 
 - [x] **Autenticação:** login, cadastro, sessão protegida e token enviado nos pedidos autenticados. Evidências: `lib/screens/login_screen.dart`, `lib/screens/register_screen.dart`, `lib/services/sessao_service.dart` e os repositories.
 - [x] **CRUD:** o botão de novo equipamento/manutenção cria, o formulário reutilizado edita e o diálogo confirma a exclusão. Evidências: `lib/screens/equipamentos_screen.dart`, `lib/screens/manutencoes_screen.dart` e os formulários em `lib/widgets/`.
-- [x] **Relacionamento com o usuário:** o backend define o responsável pelo usuário autenticado e as listagens respeitam o dono do registro. Evidências: controllers, policies e repositories em `backend/app/`.
+- [x] **Relacionamento com o usuário:** o backend define o responsável pelo usuário autenticado e as listagens respeitam o dono do registro. Evidências: services, `permissoes.py` e repositories em `backend/app/`.
 - [x] **Validação nas duas pontas:** os formulários usam `validator` e a API retorna erros `422`/`409`, preservados pelo `ApiClient` e exibidos nos formulários.
-- [x] **Busca e filtros:** a tela envia busca, categoria e status para a API; o parâmetro `busca` pesquisa por nome ou patrimônio. Evidências: `lib/screens/equipamentos_screen.dart`, `lib/services/equipamentos_service.dart` e `lib/adapters/equipamento_api_adapter.dart`.
-- [x] **Feedback visual:** criar, editar, excluir e encerrar exibem `SnackBar`; falhas de validação e da API aparecem no formulário ou na tela.
+- [x] **Busca e filtros:** a tela envia busca, categoria e status para a API; o parâmetro `busca` pesquisa por nome ou patrimônio, e o **x** do campo limpa a busca. Evidências: `lib/screens/equipamentos_screen.dart`, `lib/services/equipamentos_service.dart` e `lib/adapters/equipamento_api_adapter.dart`.
+- [x] **Feedback visual:** criar, editar, excluir e encerrar exibem uma faixa verde no sucesso e vermelha no erro; a frase da API aparece no formulário ou na tela.
 
 Para demonstrar o checkpoint, seguir a ordem: entrar, criar, editar, buscar, provocar uma recusa da API, excluir confirmando o diálogo e sair. A entrega deve conter o link deste repositório e, na pasta `flutter_app/`, o comando `flutter test` deve terminar com toda a suíte aprovada.
+
+## 8. Publicar na nuvem (Render)
+
+Crie os serviços nesta ordem, no plano gratuito:
+
+| Ordem | Serviço | Configuração |
+|---|---|---|
+| 1 | Postgres | copie o endereço interno |
+| 2 | Web Service (a API) | linguagem Docker, Root Directory vazio (o `Dockerfile` fica na raiz) |
+| 3 | Static Site (o app) | Root Directory `flutter_app`, Publish Directory `build/web` |
+
+Variáveis de ambiente:
+
+| Serviço | Variável | Valor |
+|---|---|---|
+| API | `DATABASE_URL` | o endereço do banco, começando com `postgresql+psycopg://` |
+| API | `AUTH_SECRET` | uma chave longa, gerada para a nuvem |
+| API | `ENDERECO_DO_APP` | o endereço do app, sem barra no fim |
+| App | `API_URL` | o endereço da API, sem barra no fim |
+
+Build Command do app:
+
+```bash
+git clone https://github.com/flutter/flutter.git -b stable --depth 1 sdk && sdk/bin/flutter build web --dart-define=API_URL=$API_URL
+```
+
+Ao ligar, o contêiner da API aplica as migrações e sobe o servidor. No plano
+gratuito a API dorme após 15 minutos sem uso (o primeiro acesso leva cerca de
+1 minuto) e o banco expira 30 dias depois de criado.
 
 ## Estrutura principal
 
@@ -223,13 +278,15 @@ backend/       API FastAPI, models, services, repositories e Alembic
 flutter_app/   aplicativo Flutter em camadas
 prototipo/     protótipo React original
 padroes/       catálogo dos padrões aplicados
+Dockerfile     imagem da API para a nuvem
 ```
 
-## Documentação de Programação Web III
+## Documentação
 
 - [Ficha do projeto](docs/projeto.md): recorte, usuários, entidades, telas e fluxos do EquipControl.
 - [Regras de negócio](docs/regras-de-negocio.md): regras identificadas e seu estado de implementação.
 - [Catálogo de padrões](padroes/CATALOGO.md): padrões aplicados, parciais e não aplicáveis ao domínio.
+- [Padrões utilizados](padroes/PADROES.md): onde cada padrão está e o problema que resolve.
 - [Diário de decisões](docs/DIARIO.md): decisões, custos, alternativas e evidências das refatorações.
 
 
@@ -311,10 +368,12 @@ def __init__(self, repositorio, usuario_repositorio, politica=None):
 Depois:
 
 ```python
-def __init__(self, repositorio, politica=None):
+def __init__(self, repositorio):
     self.repositorio = repositorio
-    self.politica = politica or PoliticaCriacaoEquipamento()
 ```
+
+No encontro 15 o parâmetro `politica`, que existia nessa assinatura, também saiu:
+a verificação de cargo virou a função `exigir_cargo`, em `backend/app/permissoes.py`.
 
 As dependências do FastAPI e a criação do service no Facade agora entregam
 somente o repository usado. O teste do fluxo de cadastro e alteração passou

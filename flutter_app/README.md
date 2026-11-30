@@ -19,9 +19,11 @@ Para executar no Edge ou Windows, use um dispositivo disponível em
 
 - `screens/`: login, cadastro, painel, perfil, equipamentos e manutenções;
 - `services/`: sessão, API e estado de equipamentos/manutenções;
+- `adapters/`: tradução do contrato de equipamentos da API;
+- `data/`: formatação de datas e validadores dos formulários;
 - `repositories/`: autenticação, equipamentos, manutenções e persistência do token;
 - `models/`: usuário, equipamento e manutenção;
-- `widgets/`: shell visual, status e formulários das entidades;
+- `widgets/`: shell visual, status, avisos, estados das listas e formulários;
 - `routes.dart`: rotas nomeadas e áreas protegidas.
 
 Os cargos disponíveis são Administrador, Gerente, Técnico e Visualizador. O
@@ -33,8 +35,12 @@ enviando o token no cabeçalho `Authorization`. Os filtros são convertidos nos
 parâmetros da API e as ações de criar, editar, excluir e encerrar usam os
 endpoints correspondentes.
 
-O token é persistido com `SharedPreferences`. A API precisa estar rodando em
-`http://localhost:8000` e com o CORS habilitado para a origem do Flutter Web.
+O token é persistido com `SharedPreferences`. Por padrão o aplicativo usa a API em
+`http://localhost:8000`; outro endereço é informado ao rodar ou construir:
+
+```bash
+flutter run -d chrome --dart-define=API_URL=http://endereco-da-api
+```
 
 ## Testes
 
@@ -42,5 +48,6 @@ O token é persistido com `SharedPreferences`. A API precisa estar rodando em
  flutter test
 ```
 
-Os testes cobrem o contrato HTTP, os services, a tela de equipamentos, a
-restauração da sessão, o guarda de rotas e o logout.
+Os testes cobrem o contrato HTTP, o adaptador, os services, os quatro estados da
+lista de equipamentos, os formulários, o diálogo de exclusão, a restauração da
+sessão, o guarda de rotas e o logout.

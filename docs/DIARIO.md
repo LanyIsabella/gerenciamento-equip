@@ -197,3 +197,11 @@ exigir_cargo(usuario_atual, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalid
 
 - **O que cobra:** para os testes usarem outro banco, `backend/conftest.py` precisa definir `DATABASE_URL` **antes** de importar a aplicação. Se a ordem mudar, o teste usa o banco errado.
 - **Por que foi mantido:** a aplicação precisa de uma só conexão configurada, e as rotas recebem a sessão por `Depends(get_db)`, que pode ser substituída.
+
+## Programação para Web III — aplicativo e publicação
+
+- **Listas:** passaram a usar `FutureBuilder` e `ListView.builder`. O erro de carregar a lista é separado do erro de uma operação: uma exclusão recusada mostra a faixa e mantém a lista na tela.
+- **Depois de cada operação** a lista é pedida de novo à API, que é quem tem os dados.
+- **Chave de autenticação:** o valor padrão saiu do código. Sem `AUTH_SECRET` a API não sobe.
+- **Dockerfile na raiz:** o `pyproject.toml` fica na raiz do repositório, por isso a imagem é construída a partir dela.
+- **Pastas:** os arquivos `__innit__.py`, com erro de digitação, viraram `__init__.py`.
