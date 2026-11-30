@@ -4,7 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str
-    auth_secret: str = "dev-secret-change-me"
+    # Sem valor padrao: uma chave escrita no codigo seria publica.
+    auth_secret: str
 
     model_config = SettingsConfigDict(
         env_file=".env",
