@@ -1,10 +1,12 @@
+from app.permissoes import CARGOS_DE_EQUIPAMENTO, exigir_cargo
+
 from .erros import (
     CategoriaNaoEncontrada,
     EquipamentoComManutencao,
     EquipamentoNaoEncontrado,
     PatrimonioJaCadastrado,
+    ResponsavelEquipamentoInvalido,
 )
-from .policies import PoliticaCriacaoEquipamento
 from .validadores import normalizar_patrimonio
 
 
@@ -29,16 +31,13 @@ def _validar_categoria(repositorio, dados: dict) -> None:
 # funcional para testar e reutilizar os casos de uso sem subir a camada HTTP,
 # além de repetir regras em cada endpoint.
 class CadastroEquipamentoService:
-    def __init__(
-        self,
-        repositorio,
-        politica: PoliticaCriacaoEquipamento | None = None,
-    ):
+    def __init__(self, repositorio):
         self.repositorio = repositorio
-        self.politica = politica or PoliticaCriacaoEquipamento()
 
     def cadastrar(self, usuario_atual, **dados):
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido
+        )
         dados["id_responsavel"] = usuario_atual.id
         dados["patrimonio"] = normalizar_patrimonio(dados["patrimonio"])
         if self.repositorio.buscar_por_patrimonio(dados["patrimonio"]):
@@ -86,13 +85,8 @@ class BuscarEquipamentoService:
 
 
 class AtualizarEquipamentoService:
-    def __init__(
-        self,
-        repositorio,
-        politica: PoliticaCriacaoEquipamento | None = None,
-    ):
+    def __init__(self, repositorio):
         self.repositorio = repositorio
-        self.politica = politica or PoliticaCriacaoEquipamento()
 
     def atualizar(self, id_equipamento: int, dados: dict, usuario_atual):
         equipamento = self.repositorio.buscar_por_id(id_equipamento)
@@ -101,7 +95,9 @@ class AtualizarEquipamentoService:
         ):
             raise EquipamentoNaoEncontrado()
         dados = dict(dados)
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido
+        )
         dados.pop("id_responsavel", None)
         if "patrimonio" in dados:
             dados["patrimonio"] = normalizar_patrimonio(dados["patrimonio"])

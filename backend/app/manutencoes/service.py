@@ -1,10 +1,12 @@
+from app.permissoes import CARGOS_DE_MANUTENCAO, exigir_cargo
+
 from .erros import (
     EquipamentoManutencaoNaoEncontrado,
     ManutencaoNaoEncontrada,
     RegraManutencaoInvalida,
+    ResponsavelManutencaoInvalido,
     ResponsavelManutencaoNaoEncontrado,
 )
-from .policies import PoliticaManutencao
 from .regras import FabricaPoliticaTipoManutencao, carregar_regras
 
 
@@ -29,13 +31,11 @@ class _BaseManutencaoService:
         repositorio,
         equipamento_repositorio,
         usuario_repositorio,
-        politica: PoliticaManutencao | None = None,
         regras: dict | None = None,
     ):
         self.repositorio = repositorio
         self.equipamento_repositorio = equipamento_repositorio
         self.usuario_repositorio = usuario_repositorio
-        self.politica = politica or PoliticaManutencao()
         self.regras = regras or carregar_regras()
 
     def _validar_relacionamentos(self, dados: dict, usuario_atual) -> None:
@@ -45,7 +45,9 @@ class _BaseManutencaoService:
         responsavel = self.usuario_repositorio.buscar_por_id(dados["id_responsavel"])
         if responsavel is None:
             raise ResponsavelManutencaoNaoEncontrado()
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido
+        )
 
     def _validar_regras_tipo(self, dados: dict) -> None:
         if dados.get("tipo") is None:
@@ -60,7 +62,9 @@ class _BaseManutencaoService:
 class CadastroManutencaoService(_BaseManutencaoService):
     def cadastrar(self, dados: dict, usuario_atual):
         dados = dict(dados)
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido
+        )
         dados["id_responsavel"] = usuario_atual.id
         self._validar_relacionamentos(dados, usuario_atual)
         self._validar_regras_tipo(dados)

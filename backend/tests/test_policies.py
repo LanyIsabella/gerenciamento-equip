@@ -2,9 +2,12 @@ from types import SimpleNamespace
 
 import pytest
 from app.equipamentos.erros import ResponsavelEquipamentoInvalido
-from app.equipamentos.policies import PoliticaCriacaoEquipamento
 from app.manutencoes.erros import ResponsavelManutencaoInvalido
-from app.manutencoes.policies import PoliticaManutencao
+from app.permissoes import (
+    CARGOS_DE_EQUIPAMENTO,
+    CARGOS_DE_MANUTENCAO,
+    exigir_cargo,
+)
 from app.usuarios.enums import CargoUsuario
 
 
@@ -19,13 +22,11 @@ from app.usuarios.enums import CargoUsuario
 )
 def test_cargos_de_equipamentos(cargo, permitido):
     usuario = SimpleNamespace(cargo=cargo)
-    politica = PoliticaCriacaoEquipamento()
-
     if permitido:
-        politica.validar(usuario)
+        exigir_cargo(usuario, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido)
     else:
         with pytest.raises(ResponsavelEquipamentoInvalido):
-            politica.validar(usuario)
+            exigir_cargo(usuario, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido)
 
 
 @pytest.mark.parametrize(
@@ -39,10 +40,8 @@ def test_cargos_de_equipamentos(cargo, permitido):
 )
 def test_cargos_de_manutencoes(cargo, permitido):
     usuario = SimpleNamespace(cargo=cargo)
-    politica = PoliticaManutencao()
-
     if permitido:
-        politica.validar(usuario)
+        exigir_cargo(usuario, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido)
     else:
         with pytest.raises(ResponsavelManutencaoInvalido):
-            politica.validar(usuario)
+            exigir_cargo(usuario, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido)
