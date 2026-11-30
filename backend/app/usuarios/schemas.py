@@ -1,6 +1,11 @@
+import re
+
+from app.validacao import validar_obrigatorio
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from .enums import CargoUsuario
+
+FORMATO_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class UsuarioCriar(BaseModel):
@@ -13,6 +18,7 @@ class UsuarioCriar(BaseModel):
     @field_validator("nome")
     @classmethod
     def validar_nome(cls, valor: str) -> str:
+        valor = validar_obrigatorio(valor, "nome")
         if len(valor) > 100:
             raise ValueError("nome deve ter no máximo 100 caracteres")
         return valor
@@ -20,9 +26,12 @@ class UsuarioCriar(BaseModel):
     @field_validator("email")
     @classmethod
     def validar_email(cls, valor: str) -> str:
+        valor = valor.strip().lower()
         if len(valor) > 255:
             raise ValueError("email deve ter no máximo 255 caracteres")
-        return valor.strip().lower()
+        if not FORMATO_EMAIL.match(valor):
+            raise ValueError("informe um e-mail válido")
+        return valor
 
     @field_validator("senha")
     @classmethod
@@ -44,7 +53,7 @@ class LoginRequest(BaseModel):
     def validar_email_login(cls, valor: str) -> str:
         valor = valor.strip().lower()
         if "@" not in valor:
-            raise ValueError("informe um e-mail vÃ¡lido")
+            raise ValueError("informe um e-mail válido")
         return valor
 
 

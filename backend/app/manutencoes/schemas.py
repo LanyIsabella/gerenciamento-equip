@@ -2,10 +2,17 @@ from datetime import date
 
 from app.equipamentos.schemas import EquipamentoResumo
 from app.usuarios.schemas import UsuarioResumo
-from app.validacao import validar_tamanho_maximo
+from app.validacao import validar_opcao, validar_tamanho_maximo
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from .enums import TipoManutencao
+
+STATUS_MANUTENCAO = ("Pendente", "Em Andamento", "Concluída")
+
+
+def _validar_status(valor: str | None):
+    valor = validar_tamanho_maximo(valor, "status", 30)
+    return validar_opcao(valor, "status", STATUS_MANUTENCAO)
 
 
 class ManutencaoCriar(BaseModel):
@@ -21,7 +28,7 @@ class ManutencaoCriar(BaseModel):
     @field_validator("status")
     @classmethod
     def validar_status(cls, valor: str) -> str:
-        return validar_tamanho_maximo(valor, "status", 30)
+        return _validar_status(valor)
 
     @field_validator("tipo")
     @classmethod
@@ -42,7 +49,7 @@ class ManutencaoAtualizar(BaseModel):
     @field_validator("status")
     @classmethod
     def validar_status(cls, valor: str | None) -> str | None:
-        return validar_tamanho_maximo(valor, "status", 30)
+        return _validar_status(valor)
 
     @field_validator("tipo")
     @classmethod

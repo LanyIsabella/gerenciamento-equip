@@ -6,6 +6,7 @@ isolado criado pela fixture `cliente`.
 
 from datetime import date
 
+import pytest
 from app.categoria.models import Categoria
 from app.database import SessionLocal
 
@@ -25,14 +26,16 @@ def criar_categoria() -> int:
         session.close()
 
 
-def cadastrar_usuario_e_obter_token(cliente, email: str) -> dict[str, str]:
+def cadastrar_usuario_e_obter_token(
+    cliente, email: str, cargo: str = "gerente"
+) -> dict[str, str]:
     resposta_cadastro = cliente.post(
         "/usuarios/",
         json={
             "nome": "Usuário de teste",
             "email": email,
             "senha": "senha123",
-            "cargo": "gerente",
+            "cargo": cargo,
         },
     )
     assert resposta_cadastro.status_code == 201
@@ -184,3 +187,70 @@ def test_senha_errada_devolve_401(cliente):
 
     assert resposta.status_code == 401
 
+
+@pytest.mark.parametrize(
+    "alteracao",
+    [
+        {"nome": "   "},
+        {"descricao": ""},
+        {"patrimonio": ""},
+        {"patrimonio": "PAT-"},
+        {"status": "qualquer"},
+    ],
+)
+def test_equipamento_com_campo_invalido_devolve_422(cliente, alteracao):
+    headers = cadastrar_usuario_e_obter_token(cliente, "ana@ifg.edu.br")
+    payload = equipamento_payload(criar_categoria()) | alteracao
+
+    resposta = cliente.post("/equipamentos/", json=payload, headers=headers)
+
+    assert resposta.status_code == 422
+
+
+@pytest.mark.parametrize("alteracao", [{"nome": ""}, {"email": "abc"}])
+def test_usuario_com_campo_invalido_devolve_422(cliente, alteracao):
+    payload = {
+        "nome": "Ana",
+        "email": "ana@ifg.edu.br",
+        "senha": "senha123",
+        "cargo": "gerente",
+    } | alteracao
+
+    resposta = cliente.post("/usuarios/", json=payload)
+
+    assert resposta.status_code == 422
+
+
+def test_categoria_inexistente_devolve_422(cliente):
+    headers = cadastrar_usuario_e_obter_token(cliente, "ana@ifg.edu.br")
+
+    resposta = cliente.post(
+        "/equipamentos/", json=equipamento_payload(999), headers=headers
+    )
+
+    assert resposta.status_code == 422
+    assert resposta.json()["detail"] == "Categoria não encontrada"
+
+
+def test_excluir_equipamento_com_manutencao_devolve_409(cliente):
+    headers = cadastrar_usuario_e_obter_token(
+        cliente, "ana@ifg.edu.br", cargo="administrador"
+    )
+    equipamento = criar_equipamento(cliente, headers, criar_categoria())
+    manutencao = cliente.post(
+        "/manutencoes/",
+        json={
+            "id_equipamento": equipamento["id"],
+            "descricao": "Troca de peça",
+            "status": "Pendente",
+            "tipo": "Corretiva",
+            "custo": 10,
+            "data_abertura": date(2026, 1, 10).isoformat(),
+        },
+        headers=headers,
+    )
+    assert manutencao.status_code == 201
+
+    resposta = cliente.delete(f"/equipamentos/{equipamento['id']}", headers=headers)
+
+    assert resposta.status_code == 409

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/validadores.dart';
 import '../routes.dart';
 import '../models/cargo_usuario.dart';
 import '../services/sessao_service.dart';
@@ -14,6 +15,7 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  final formKey = GlobalKey<FormState>();
   final nomeController = TextEditingController();
   final emailController = TextEditingController();
   final senhaController = TextEditingController();
@@ -28,6 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> cadastrar() async {
+    if (!formKey.currentState!.validate()) return;
     final cadastrado = await context.read<SessaoService>().cadastrar(
           nomeController.text,
           emailController.text,
@@ -58,78 +61,85 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Comece agora',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 6),
-                    Text('Crie seu acesso ao EquipControl.',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                    const SizedBox(height: 24),
-                    TextField(
-                      controller: nomeController,
-                      decoration: const InputDecoration(
-                          labelText: 'Nome completo',
-                          prefixIcon: Icon(Icons.person_outline)),
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<CargoUsuario>(
-                      initialValue: cargo,
-                      decoration: const InputDecoration(
-                        labelText: 'Perfil de acesso',
-                        prefixIcon: Icon(Icons.badge_outlined),
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Comece agora',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 6),
+                      Text('Crie seu acesso ao EquipControl.',
+                          style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 24),
+                      TextFormField(
+                        controller: nomeController,
+                        validator: validarNome,
+                        decoration: const InputDecoration(
+                            labelText: 'Nome completo',
+                            prefixIcon: Icon(Icons.person_outline)),
                       ),
-                      items: CargoUsuario.values
-                          .map(
-                            (item) => DropdownMenuItem(
-                              value: item,
-                              child: Text(item.rotulo),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) setState(() => cargo = value);
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                          labelText: 'E-mail',
-                          prefixIcon: Icon(Icons.email_outlined)),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: senhaController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                          labelText: 'Senha',
-                          prefixIcon: Icon(Icons.lock_outline)),
-                    ),
-                    if (sessao.erro != null) ...[
                       const SizedBox(height: 14),
-                      Text(sessao.erro!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
-                    ],
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: sessao.carregando ? null : cadastrar,
-                        child: Text(
-                            sessao.carregando ? 'Cadastrando...' : 'Cadastrar'),
+                      DropdownButtonFormField<CargoUsuario>(
+                        initialValue: cargo,
+                        decoration: const InputDecoration(
+                          labelText: 'Perfil de acesso',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                        items: CargoUsuario.values
+                            .map(
+                              (item) => DropdownMenuItem(
+                                value: item,
+                                child: Text(item.rotulo),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) setState(() => cargo = value);
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextButton(
-                      onPressed: () => Navigator.of(context)
-                          .pushReplacementNamed(AppRoutes.login),
-                      child: const Text('Já tenho uma conta'),
-                    ),
-                  ],
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: emailController,
+                        validator: validarEmail,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                            labelText: 'E-mail',
+                            prefixIcon: Icon(Icons.email_outlined)),
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: senhaController,
+                        validator: validarSenhaNova,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                            labelText: 'Senha',
+                            prefixIcon: Icon(Icons.lock_outline)),
+                      ),
+                      if (sessao.erro != null) ...[
+                        const SizedBox(height: 14),
+                        Text(sessao.erro!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
+                      ],
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          onPressed: sessao.carregando ? null : cadastrar,
+                          child: Text(sessao.carregando
+                              ? 'Cadastrando...'
+                              : 'Cadastrar'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        onPressed: () => Navigator.of(context)
+                            .pushReplacementNamed(AppRoutes.login),
+                        child: const Text('Já tenho uma conta'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

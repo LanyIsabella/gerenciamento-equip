@@ -9,7 +9,35 @@ import 'package:equip_control_app/services/sessao_service.dart';
 
 import 'fake_auth_repository.dart';
 
+Future<void> preencherCadastro(WidgetTester tester) async {
+  final campos = find.byType(TextFormField);
+  await tester.enterText(campos.at(0), 'Ana');
+  await tester.enterText(campos.at(1), 'ana@ifg.edu.br');
+  await tester.enterText(campos.at(2), 'senha123');
+}
+
 void main() {
+  testWidgets('formulário vazio mostra as frases e não cadastra',
+      (tester) async {
+    final sessao = SessaoService(FakeAuthRepository());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: sessao,
+        child: const MaterialApp(home: RegisterScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('Cadastrar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informe o seu nome.'), findsOneWidget);
+    expect(find.text('Informe um e-mail válido.'), findsOneWidget);
+    expect(find.text('A senha precisa de pelo menos 6 caracteres.'),
+        findsOneWidget);
+    expect(sessao.autenticada, isFalse);
+  });
+
   testWidgets('mostra erro de cadastro sem expor status ou JSON',
       (tester) async {
     final repository = FakeAuthRepository()
@@ -24,6 +52,7 @@ void main() {
       ),
     );
 
+    await preencherCadastro(tester);
     await tester.tap(find.text('Cadastrar'));
     await tester.pumpAndSettle();
 
@@ -46,6 +75,7 @@ void main() {
       ),
     );
 
+    await preencherCadastro(tester);
     await tester.tap(find.text('Cadastrar'));
     await tester.pumpAndSettle();
 

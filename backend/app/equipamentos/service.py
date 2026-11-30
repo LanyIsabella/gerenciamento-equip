@@ -1,6 +1,17 @@
-from .erros import EquipamentoNaoEncontrado, PatrimonioJaCadastrado
+from .erros import (
+    CategoriaNaoEncontrada,
+    EquipamentoComManutencao,
+    EquipamentoNaoEncontrado,
+    PatrimonioJaCadastrado,
+)
 from .policies import PoliticaCriacaoEquipamento
 from .validadores import normalizar_patrimonio
+
+
+def _validar_categoria(repositorio, dados: dict) -> None:
+    id_categoria = dados.get("id_categoria")
+    if id_categoria is not None and not repositorio.categoria_existe(id_categoria):
+        raise CategoriaNaoEncontrada()
 
 
 # Código anterior, antes do Service Layer:
@@ -32,6 +43,7 @@ class CadastroEquipamentoService:
         dados["patrimonio"] = normalizar_patrimonio(dados["patrimonio"])
         if self.repositorio.buscar_por_patrimonio(dados["patrimonio"]):
             raise PatrimonioJaCadastrado()
+        _validar_categoria(self.repositorio, dados)
         return self.repositorio.cadastrar(dados)
 
 
@@ -96,6 +108,7 @@ class AtualizarEquipamentoService:
             existente = self.repositorio.buscar_por_patrimonio(dados["patrimonio"])
             if existente is not None and existente.id != equipamento.id:
                 raise PatrimonioJaCadastrado()
+        _validar_categoria(self.repositorio, dados)
         return self.repositorio.atualizar(equipamento, dados)
 
     def atualizar_status_por_manutencao(self, id_equipamento: int, status: str):
@@ -115,4 +128,6 @@ class ApagarEquipamentoService:
             usuario_atual is not None and equipamento.id_responsavel != usuario_atual.id
         ):
             raise EquipamentoNaoEncontrado()
+        if self.repositorio.possui_manutencoes(id_equipamento):
+            raise EquipamentoComManutencao()
         self.repositorio.apagar(equipamento)
