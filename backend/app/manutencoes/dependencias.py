@@ -24,20 +24,18 @@ from .service import (
 )
 
 
-# Código anterior, antes da Injeção de Dependência:
+# ANTES - Injeção de Dependência (ilustração: este código não existiu no projeto)
 #
 # def encerrar(id_manutencao, dados):
-#     session = SessionLocal()
-#     manutencao_service = AtualizarManutencaoService(
-#         ManutencaoRepository(session),
-#         EquipamentoRepository(session),
-#         UsuarioRepository(session),
-#     )
-#     return EncerrarManutencaoFacade(manutencao_service, ...).executar(...)
+#     with SessionLocal() as session:
+#         service = AtualizarManutencaoService(
+#             ManutencaoRepository(session),
+#             EquipamentoRepository(session),
+#             UsuarioRepository(session),
+#         )
+#         ...
 #
-# A montagem manual espalhava criação de objetos e sessões pelos endpoints.
-# Isso não era funcional para controlar o ciclo de vida das dependências e
-# substituir componentes durante os testes.
+# Problema: a montagem das peças ficaria espalhada pelas rotas.
 def obter_repositorio(session: Session = Depends(get_db)) -> ManutencaoRepository:
     return RepositorioComLog(ManutencaoRepository(session))
 

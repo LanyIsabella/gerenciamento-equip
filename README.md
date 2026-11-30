@@ -216,8 +216,6 @@ O primeiro ciclo do aplicativo está organizado no checklist abaixo. Os exemplos
 
 Para demonstrar o checkpoint, seguir a ordem: entrar, criar, editar, buscar, provocar uma recusa da API, excluir confirmando o diálogo e sair. A entrega deve conter o link deste repositório e, na pasta `flutter_app/`, o comando `flutter test` deve terminar com toda a suíte aprovada.
 
-O consolidado dos requisitos e da verificação está em [docs/encontro-13-programacao-web-iii.md](docs/encontro-13-programacao-web-iii.md).
-
 ## Estrutura principal
 
 ```text
@@ -233,10 +231,6 @@ padroes/       catálogo dos padrões aplicados
 - [Regras de negócio](docs/regras-de-negocio.md): regras identificadas e seu estado de implementação.
 - [Catálogo de padrões](padroes/CATALOGO.md): padrões aplicados, parciais e não aplicáveis ao domínio.
 - [Diário de decisões](docs/DIARIO.md): decisões, custos, alternativas e evidências das refatorações.
-- [Consolidado dos requisitos](programacao-web-iii-consolidado.md): requisitos e estrutura necessária de cada encontro.
-- [Checklist de adequação](programacao-web-iii-adequacao-gerenciador-equipamentos.md): atendimento atual, lacunas e evidências por encontro.
-- [Consolidado do encontro 13](docs/encontro-13-programacao-web-iii.md): busca, avisos, checklist e roteiro de entrega do checkpoint.
-- [Consolidado do encontro 14](docs/encontro-14-programacao-web-iii.md): testes de endpoint e widget, rubrica, cronograma e preparação para publicação.
 
 
 ## Encontro de refatoração

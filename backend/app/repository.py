@@ -1,21 +1,17 @@
 from sqlalchemy.orm import Session
 
 
-# Código anterior, antes da base compartilhada do Repository:
+# ANTES - Repository (código real: antes do commit c0f65ff, equipamentos/repository.py)
 #
-# class EquipamentoRepository:
-#     def cadastrar(self, dados):
-#         equipamento = Equipamento(**dados)
-#         try:
-#             self.session.add(equipamento)
-#             self.session.commit()
-#         except Exception:
-#             self.session.rollback()
-#             raise
+# try:
+#     self.session.add(equipamento)
+#     self.session.commit()
+#     self.session.refresh(equipamento)
+# except Exception:
+#     self.session.rollback()
+#     raise
 #
-# Cada Repository repetia o mesmo controle de commit e rollback. Isso não era
-# funcional para manutenção: qualquer ajuste transacional precisava ser copiado
-# em equipamentos, manutenções e usuários, aumentando o risco de divergência.
+# Problema: cada repository repetia o mesmo controle de commit e rollback.
 class RepositorioBase:
     def __init__(self, session: Session):
         self.session = session

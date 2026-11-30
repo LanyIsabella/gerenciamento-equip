@@ -6,15 +6,19 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
-# Código anterior, quando o log ficava dentro do Repository:
+# ANTES - Decorator (ilustração: este código não existiu no projeto)
 #
-# def buscar_por_id(self, id_equipamento: int):
-#     logger.info("Repository.buscar_por_id %s", id_equipamento)
-#     return self.session.scalar(consulta)
+# class EquipamentoRepository:
+#     def buscar_por_id(self, id_equipamento):
+#         logger.info("Repository.buscar_por_id")
+#         return self.session.scalar(consulta)
 #
-# Cada método precisaria repetir o log, misturando persistência e observabilidade.
-# Isso não era funcional para aplicar o mesmo comportamento em todos os métodos
-# e tornava a remoção do log dependente de editar cada Repository.
+#     def apagar(self, equipamento):
+#         logger.info("Repository.apagar")
+#         self.session.delete(equipamento)
+#
+# Problema: o log se repetiria em todos os métodos de todos os repositories, e
+# para tirar o log seria preciso editar cada um.
 class RepositorioComLog:
     """Decorator que registra a operação e repassa a chamada ao Repository."""
 

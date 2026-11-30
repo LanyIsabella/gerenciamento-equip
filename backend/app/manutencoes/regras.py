@@ -40,6 +40,17 @@ def _validar_datas(dados: dict, exige_data_conclusao: bool) -> None:
         raise RegraManutencaoInvalida("Manutenção concluída exige data de conclusão")
 
 
+# ANTES - Strategy (código real: commit 99e4534, manutencoes/regras.py)
+#
+# def validar_regras_manutencao(dados, regras_tipo):
+#     ...
+#     if regras_tipo.get("exige_descricao", False) and not dados.get("descricao"):
+#         raise RegraManutencaoInvalida(
+#             "Manutenção corretiva exige uma descrição do problema"
+#         )
+#
+# Problema: uma função só decidia tudo, com if sobre um dicionário, e as classes
+# de cada tipo existiam vazias.
 class RegrasTipoManutencao:
     """O contrato: toda regra de tipo sabe se criar e validar uma manutenção."""
 
@@ -91,6 +102,23 @@ class RegrasManutencaoCorretiva(RegrasTipoManutencao):
             )
 
 
+# ANTES - Factory Method (código real: commit 99e4534, manutencoes/policies.py)
+#
+# class RegrasTipoManutencao:
+#     valores: dict
+#
+#     @classmethod
+#     def criar(cls, valores):
+#         return cls(valores=dict(valores))
+#
+# class RegrasManutencaoPreventiva(RegrasTipoManutencao):
+#     pass
+#
+# class RegrasManutencaoCorretiva(RegrasTipoManutencao):
+#     pass
+#
+# Problema: todas as classes nasciam do mesmo jeito, guardando um dicionário
+# solto; nenhuma sabia de quais dados precisava.
 class FabricaPoliticaTipoManutencao:
     """Só escolhe a classe do tipo e pede que ela se crie."""
 
