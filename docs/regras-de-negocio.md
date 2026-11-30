@@ -132,8 +132,8 @@ manutenções; essa integração ainda precisa ser definida ou implementada.
 | Cadastro e consulta de equipamentos | `equipamentos/schemas.py`, `equipamentos/service.py`, `equipamentos/repository.py` | Implementado |
 | Busca e filtros de equipamentos | `equipamentos/controller.py` e `equipamentos/repository.py` | Implementado |
 | Cadastro e consulta de manutenções | `manutencoes/schemas.py`, `manutencoes/service.py`, `manutencoes/repository.py` | Implementado |
-| Tipos e regras de manutenção | `manutencoes/policies.py` e `manutencoes/regras.json` | Implementado parcialmente |
-| Permissões por cargo | `equipamentos/policies.py`, `manutencoes/policies.py`, `tests/test_policies.py` | Implementado e testado |
+| Tipos e regras de manutenção | `manutencoes/regras.py` e `manutencoes/regras.json` | Implementado parcialmente |
+| Permissões por cargo | `permissoes.py`, `tests/test_policies.py` | Implementado e testado |
 | Encerramento de manutenção | `manutencoes/facade.py` | Implementado; falta teste específico do fluxo completo |
 | Relação equipamento/manutenção/responsável | models, repositories e schemas relacionados | Implementado parcialmente |
 | Regras listadas como decisões futuras | seção anterior deste documento | Pendente de decisão funcional |

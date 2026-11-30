@@ -49,6 +49,7 @@ criar nova funcionalidade.
 - **Alternativas descartadas:** colocar `if` de cargo em cada endpoint ou Service.
 - **Evidência:** `backend/app/equipamentos/policies.py`, `backend/app/manutencoes/policies.py` e `backend/tests/test_policies.py`.
 - **Pendência:** registrar uma prova de extensão em que uma nova política seja adicionada sem editar o consumidor.
+- **Revisão (encontro 15):** estas classes foram removidas e os arquivos `policies.py` não existem mais. Ver "Encontro 15", no fim.
 
 ### Factory de regras de manutenção
 
@@ -127,3 +128,72 @@ Observer foi aplicado ao evento real de encerramento de manutenção. O publicad
 A suíte Python deve ser executada com `poetry run pytest -q`. As regras de manutenção em `backend/app/manutencoes/regras.py` não acessam banco nem HTTP e têm testes dos dois lados de cada limite em `backend/tests/test_manutencao_regras.py`.
 
 Prova do vermelho: ao trocar temporariamente `custo < custo_minimo` por `custo <= custo_minimo`, a suíte das regras produziu `5 failed, 6 passed` (entre eles `test_custo_no_limite_minimo_e_aceito`). Após a restauração, os 48 testes do backend voltaram a passar.
+
+## Encontro 9 — o que a Facade simplificou, e a prova
+
+- **Para quem simplificou:** para a rota `PATCH /manutencoes/{id}/encerrar`. Ela chama só `facade.executar` e não conhece o service de manutenção, o publicador nem o histórico.
+- **Com honestidade:** hoje a rota é o único cliente da fachada.
+- **A fachada não decide nada:** só chama as peças, na ordem.
+- **Prova:** um passo novo (gravar o encerramento em `encerramentos.txt`) entrou mexendo na fachada e na montagem. O controller não aparece:
+
+```text
+ .gitignore                              |  1 +
+ backend/app/manutencoes/dependencias.py |  2 ++
+ backend/app/manutencoes/facade.py       |  7 +++++++
+ backend/app/manutencoes/historico.py    | 20 ++++++++++++++++++++
+ backend/tests/test_facade.py            | 23 ++++++++++++++++++++++-
+```
+
+## Encontro 11 — por que Observer, e não uma chamada direta
+
+- **Antes** (`git show 49ae4aa~1:backend/app/manutencoes/facade.py`): a fachada chamava direto o service de equipamento. Cada nova reação ao encerramento abriria a fachada.
+- **Por que Observer:** há mais de uma parte interessada (liberar o equipamento, registrar no log, avisar o responsável) e a lista muda.
+- **Se fosse um interessado só, que nunca muda,** a chamada direta bastaria.
+- **Prova:** o interessado `AvisarResponsavel` entrou sem abrir `avisos.py`, onde está quem anuncia:
+
+```text
+ backend/app/manutencoes/dependencias.py   |  2 ++
+ backend/app/observer/aviso_responsavel.py | 14 ++++++++++++++
+ backend/tests/test_aviso_responsavel.py   | 14 ++++++++++++++
+```
+
+## Encontro 12 — o que estava difícil de testar
+
+- **Difícil:** a regra de manutenção era um método do service (`_validar_regras_tipo`). Para testar um único limite de custo, era preciso montar o service com três repositories.
+- **O que isso revelou:** a regra estava misturada com a coordenação do caso de uso, que depende do banco.
+- **Depois:** a regra foi para `manutencoes/regras.py`, onde recebe os dados e aceita ou recusa. O teste passa só os valores.
+
+## Encontro 15 — quando o padrão é o problema
+
+### Análise
+
+| Abstração | Implementações | Quem chama | Regra própria | Mudança chegou? | Decisão |
+|---|---|---|---|---|---|
+| `PoliticaCriacaoEquipamento` | uma | só o service de equipamentos | sim | não | remover |
+| `PoliticaManutencao` | uma | só o service de manutenções | sim | não | remover |
+| Strategy das regras de manutenção | duas | service de manutenções | sim | não há terceiro tipo | manter (encontro 7) |
+| Repository e Service | — | controllers | sim | — | manter (camadas) |
+
+Três das quatro respostas das classes de política indicavam custo sem retorno.
+
+### Antes e depois
+
+```python
+# antes: uma classe por entidade, injetada no service
+self.politica = politica or PoliticaCriacaoEquipamento()
+self.politica.validar(usuario_atual)
+
+# depois: uma função em app/permissoes.py
+exigir_cargo(usuario_atual, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido)
+```
+
+- **Motivo:** cada classe tinha uma única versão e ninguém a trocava. Eram duas classes iguais, mudando só os cargos.
+- **Nada se perdeu:** os mesmos casos de cargo continuam em `tests/test_policies.py`. Saiu apenas o teste que injetava uma política falsa, porque testava a própria abstração removida (de 50 para 49 testes).
+- **Diff:** 7 arquivos, 40 linhas acrescentadas e 129 removidas.
+
+### Um caso de Singleton no projeto
+
+`settings = Settings()` em `config.py` e `engine` em `database.py` são objetos únicos, criados na importação e usados de qualquer lugar.
+
+- **O que cobra:** para os testes usarem outro banco, `backend/conftest.py` precisa definir `DATABASE_URL` **antes** de importar a aplicação. Se a ordem mudar, o teste usa o banco errado.
+- **Por que foi mantido:** a aplicação precisa de uma só conexão configurada, e as rotas recebem a sessão por `Depends(get_db)`, que pode ser substituída.
