@@ -12,6 +12,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from .facade import EncerrarManutencaoFacade
+from .historico import HistoricoDeEncerramentos
 from .repository import ManutencaoRepository
 from .service import (
     ApagarManutencaoService,
@@ -88,4 +89,5 @@ def obter_facade_encerramento(deps=Depends(_dependencias)):
             usuario_repositorio,
         ),
         publicador=publicador,
+        historico=HistoricoDeEncerramentos(),
     )

@@ -5,6 +5,7 @@ from app.observer.avisos import (
     PublicadorManutencaoEncerrada,
 )
 
+from .historico import HistoricoDeEncerramentos
 from .service import AtualizarManutencaoService
 
 
@@ -32,9 +33,11 @@ class EncerrarManutencaoFacade:
         self,
         manutencao_service: AtualizarManutencaoService,
         publicador: PublicadorManutencaoEncerrada,
+        historico: HistoricoDeEncerramentos,
     ):
         self.manutencao_service = manutencao_service
         self.publicador = publicador
+        self.historico = historico
 
     def executar(self, id_manutencao: int, data_conclusao: date, usuario_atual):
         manutencao = self.manutencao_service.atualizar(
@@ -53,6 +56,10 @@ class EncerrarManutencaoFacade:
                 data_conclusao=data_conclusao,
                 id_responsavel=usuario_atual.id,
             )
+        )
+
+        self.historico.registrar(
+            manutencao.id, manutencao.id_equipamento, data_conclusao
         )
 
         return manutencao
