@@ -1,3 +1,5 @@
+from app.categoria.models import Categoria
+from app.manutencoes.models import Manutencao
 from app.repository import RepositorioBase
 from sqlalchemy import or_, select
 from sqlalchemy.orm import joinedload
@@ -38,6 +40,17 @@ class EquipamentoRepository(RepositorioBase):
         )
 
         return self.session.scalar(consulta)
+
+    def categoria_existe(self, id_categoria: int) -> bool:
+        return self.session.get(Categoria, id_categoria) is not None
+
+    def possui_manutencoes(self, id_equipamento: int) -> bool:
+        consulta = (
+            select(Manutencao.id)
+            .where(Manutencao.id_equipamento == id_equipamento)
+            .limit(1)
+        )
+        return self.session.scalar(consulta) is not None
 
     def atualizar(self, equipamento: Equipamento, dados: dict) -> Equipamento:
         for campo, valor in dados.items():

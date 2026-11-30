@@ -5,26 +5,28 @@ from app.observer.avisos import (
     PublicadorManutencaoEncerrada,
 )
 
+from .historico import HistoricoDeEncerramentos
 from .service import AtualizarManutencaoService
 
 
-# Código anterior, antes da Facade:
+# ANTES - Facade (ilustração: este código não existiu no projeto)
 #
 # @router.patch("/{id_manutencao}/encerrar")
-# def encerrar(id_manutencao, dados, manutencao_service, equipamento_service):
+# def encerrar(id_manutencao, dados, usuario):
 #     manutencao = manutencao_service.atualizar(
 #         id_manutencao,
 #         {"status": "Concluída", "data_conclusao": dados.data_conclusao},
+#         usuario,
 #     )
-#     equipamento_service.atualizar(
-#         manutencao.id_equipamento,
-#         {"status": "Ativo"},
+#     publicador.publicar(ManutencaoEncerrada(...))
+#     historico.registrar(
+#         manutencao.id, manutencao.id_equipamento, dados.data_conclusao
 #     )
 #     return manutencao
 #
-# A coordenação de duas entidades ficava no Controller. Isso não era funcional
-# para reutilização e testes do caso de uso: a camada HTTP conhecia a sequência
-# de operações e poderia deixá-la incompleta em outro ponto de entrada.
+# Problema: a rota teria de conhecer cada peça e a ordem, e outro cliente teria
+# de copiar a sequência. A operação de encerrar nasceu junto com a fachada
+# (commit 53a3a99).
 class EncerrarManutencaoFacade:
     """Coordena o encerramento da manutenção e a liberação do equipamento."""
 
@@ -32,9 +34,11 @@ class EncerrarManutencaoFacade:
         self,
         manutencao_service: AtualizarManutencaoService,
         publicador: PublicadorManutencaoEncerrada,
+        historico: HistoricoDeEncerramentos,
     ):
         self.manutencao_service = manutencao_service
         self.publicador = publicador
+        self.historico = historico
 
     def executar(self, id_manutencao: int, data_conclusao: date, usuario_atual):
         manutencao = self.manutencao_service.atualizar(
@@ -53,6 +57,10 @@ class EncerrarManutencaoFacade:
                 data_conclusao=data_conclusao,
                 id_responsavel=usuario_atual.id,
             )
+        )
+
+        self.historico.registrar(
+            manutencao.id, manutencao.id_equipamento, data_conclusao
         )
 
         return manutencao

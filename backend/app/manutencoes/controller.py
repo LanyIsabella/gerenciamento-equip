@@ -25,6 +25,19 @@ from .service import (
     ListarManutencoesService,
 )
 
+# ANTES - Service Layer (código real: antes do commit 5e8593f, manutencoes/controller.py)
+#
+# manutencoes: list[dict] = []
+#
+# @router.get("/{id_manutencao}")
+# def buscar(id_manutencao: int):
+#     for p in manutencoes:
+#         if p["id"] == id_manutencao:
+#             return p
+#     raise HTTPException(status_code=404, detail="Manutenção não encontrada")
+#
+# Problema: o controller guardava os dados, procurava e decidia o erro, tudo
+# junto.
 router = APIRouter(prefix="/manutencoes", tags=["Manutenções"])
 
 

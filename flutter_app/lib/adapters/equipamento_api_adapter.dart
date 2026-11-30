@@ -5,20 +5,17 @@ import '../models/equipamento.dart';
 /// Somente este adaptador conhece os nomes dos campos enviados pela API de
 /// equipamentos. O restante do aplicativo trabalha com seus próprios nomes e
 /// modelos.
-// Código anterior, antes do Adapter:
+// ANTES - Adapter (código real: antes do commit 578da46, repositories/equipamentos_repository.dart)
 //
 // return (resposta as List)
 //     .map((item) => Equipamento.fromJson(item as Map<String, dynamic>))
 //     .toList();
 //
-// E, para criar ou atualizar:
+// E, no model (models/equipamento.dart):
 //
-// return api.postAutenticado('/equipamentos/', token, dados.toJson());
+// dataAquisicao: json['data_aquisicao'] as String,
 //
-// O model e o Repository conheciam diretamente o JSON externo. Isso não era
-// funcional para trocar o fornecedor ou alterar nomes de campos, pois a
-// conversão ficava espalhada entre camadas e telas/Services poderiam depender
-// do contrato da API.
+// Problema: o model e o repository conheciam os nomes do JSON da API.
 class EquipamentoApiAdapter {
   const EquipamentoApiAdapter();
 

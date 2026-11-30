@@ -13,18 +13,17 @@ from .service import (
 )
 
 
-# Código anterior, antes da Injeção de Dependência:
+# ANTES - Injeção de Dependência (ilustração: este código não existiu no projeto)
 #
 # @router.post("/")
 # def criar(dados):
-#     session = SessionLocal()
-#     repositorio = EquipamentoRepository(session)
-#     service = CadastroEquipamentoService(repositorio)
-#     return service.cadastrar(usuario_atual, **dados.model_dump())
+#     with SessionLocal() as session:
+#         repositorio = EquipamentoRepository(session)
+#         service = CadastroEquipamentoService(repositorio)
+#         return service.cadastrar(usuario, **dados.model_dump())
 #
-# Cada endpoint construía manualmente sessão, Repository e Service. Isso não
-# era funcional para trocar implementações ou testar com doubles, pois as
-# dependências concretas ficavam presas ao Controller.
+# Problema: cada rota montaria a sessão, o repository e o service, e para trocar
+# uma peça seria preciso editar todas.
 def obter_repositorio(session: Session = Depends(get_db)) -> EquipamentoRepository:
     return RepositorioComLog(EquipamentoRepository(session))
 

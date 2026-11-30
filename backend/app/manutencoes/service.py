@@ -1,41 +1,26 @@
+from app.permissoes import CARGOS_DE_MANUTENCAO, exigir_cargo
+
 from .erros import (
     EquipamentoManutencaoNaoEncontrado,
     ManutencaoNaoEncontrada,
     RegraManutencaoInvalida,
+    ResponsavelManutencaoInvalido,
     ResponsavelManutencaoNaoEncontrado,
 )
-from .policies import FabricaPoliticaTipoManutencao, PoliticaManutencao, carregar_regras
-from .regras import validar_regras_manutencao
+from .regras import FabricaPoliticaTipoManutencao, carregar_regras
 
 
-# Código anterior, antes do Service Layer:
-#
-# @router.post("/")
-# def criar(dados, repositorio, equipamento_repositorio, usuario_repositorio):
-#     equipamento = equipamento_repositorio.buscar_por_id(dados["id_equipamento"])
-#     responsavel = usuario_repositorio.buscar_por_id(dados["id_responsavel"])
-#     if equipamento is None or responsavel is None:
-#         raise HTTPException(status_code=404)
-#     if dados["custo"] < regras["custo_minimo"]:
-#         raise HTTPException(status_code=422)
-#     return repositorio.cadastrar(dados)
-#
-# O Controller conhecia relacionamentos, autorização, regras e persistência.
-# Isso não era funcional para testar cada caso de uso isoladamente e tornava
-# cada endpoint responsável por repetir a mesma coordenação.
 class _BaseManutencaoService:
     def __init__(
         self,
         repositorio,
         equipamento_repositorio,
         usuario_repositorio,
-        politica: PoliticaManutencao | None = None,
         regras: dict | None = None,
     ):
         self.repositorio = repositorio
         self.equipamento_repositorio = equipamento_repositorio
         self.usuario_repositorio = usuario_repositorio
-        self.politica = politica or PoliticaManutencao()
         self.regras = regras or carregar_regras()
 
     def _validar_relacionamentos(self, dados: dict, usuario_atual) -> None:
@@ -45,7 +30,9 @@ class _BaseManutencaoService:
         responsavel = self.usuario_repositorio.buscar_por_id(dados["id_responsavel"])
         if responsavel is None:
             raise ResponsavelManutencaoNaoEncontrado()
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido
+        )
 
     def _validar_regras_tipo(self, dados: dict) -> None:
         if dados.get("tipo") is None:
@@ -53,17 +40,16 @@ class _BaseManutencaoService:
                 "O tipo da manutenção deve ser informado"
             )
 
-        regras = FabricaPoliticaTipoManutencao.criar(
-            self.regras,
-            dados["tipo"],
-        )
-        validar_regras_manutencao(dados, regras)
+        regras = FabricaPoliticaTipoManutencao.criar(self.regras, dados["tipo"])
+        regras.validar(dados)
 
 
 class CadastroManutencaoService(_BaseManutencaoService):
     def cadastrar(self, dados: dict, usuario_atual):
         dados = dict(dados)
-        self.politica.validar(usuario_atual)
+        exigir_cargo(
+            usuario_atual, CARGOS_DE_MANUTENCAO, ResponsavelManutencaoInvalido
+        )
         dados["id_responsavel"] = usuario_atual.id
         self._validar_relacionamentos(dados, usuario_atual)
         self._validar_regras_tipo(dados)

@@ -2,10 +2,21 @@ from datetime import date
 
 from app.categoria.schemas import CategoriaResumo
 from app.usuarios.schemas import UsuarioResumo
-from app.validacao import validar_tamanho_maximo
+from app.validacao import validar_obrigatorio, validar_opcao, validar_tamanho_maximo
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from .validadores import normalizar_patrimonio
+
+STATUS_EQUIPAMENTO = ("Ativo", "Em Manutenção", "Inativo")
+
+
+def _validar_patrimonio(valor: str | None):
+    if valor is None:
+        return valor
+    valor = normalizar_patrimonio(validar_obrigatorio(valor, "patrimonio"))
+    if valor == "PAT-":
+        raise ValueError("patrimonio é obrigatório")
+    return validar_tamanho_maximo(valor, "patrimonio", 50)
 
 
 class EquipamentoCriar(BaseModel):
@@ -20,23 +31,23 @@ class EquipamentoCriar(BaseModel):
     @field_validator("nome")
     @classmethod
     def validar_nome(cls, valor: str) -> str:
+        valor = validar_obrigatorio(valor, "nome")
         return validar_tamanho_maximo(valor, "nome", 100)
 
     @field_validator("descricao")
     @classmethod
     def validar_descricao(cls, valor: str) -> str:
-        return valor
+        return validar_obrigatorio(valor, "descricao")
 
     @field_validator("patrimonio")
     @classmethod
     def validar_patrimonio(cls, valor: str) -> str:
-        valor = normalizar_patrimonio(valor)
-        return validar_tamanho_maximo(valor, "patrimonio", 50)
+        return _validar_patrimonio(valor)
 
     @field_validator("status")
     @classmethod
     def validar_status(cls, valor: str) -> str:
-        return validar_tamanho_maximo(valor, "status", 30)
+        return validar_opcao(valor, "status", STATUS_EQUIPAMENTO)
 
 
 class EquipamentoPublico(BaseModel):
@@ -72,21 +83,20 @@ class EquipamentoAtualizar(BaseModel):
     @field_validator("nome")
     @classmethod
     def validar_nome(cls, valor: str | None) -> str | None:
+        valor = validar_obrigatorio(valor, "nome")
         return validar_tamanho_maximo(valor, "nome", 100)
 
     @field_validator("descricao")
     @classmethod
     def validar_descricao(cls, valor: str | None) -> str | None:
-        return valor
+        return validar_obrigatorio(valor, "descricao")
 
     @field_validator("patrimonio")
     @classmethod
     def validar_patrimonio(cls, valor: str | None) -> str | None:
-        if valor is not None:
-            valor = normalizar_patrimonio(valor)
-        return validar_tamanho_maximo(valor, "patrimonio", 50)
+        return _validar_patrimonio(valor)
 
     @field_validator("status")
     @classmethod
     def validar_status(cls, valor: str | None) -> str | None:
-        return validar_tamanho_maximo(valor, "status", 30)
+        return validar_opcao(valor, "status", STATUS_EQUIPAMENTO)

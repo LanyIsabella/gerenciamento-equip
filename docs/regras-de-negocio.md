@@ -1,141 +1,48 @@
 # Regras de negócio
 
-Este documento reúne as regras identificadas nos controllers e nos schemas de
-equipamentos e manutenções. Os identificadores permitem referenciar cada
-regra de forma objetiva.
+Cada regra tem um código curto, para ser citada em commits, testes e no diário.
+
+## Contas e acesso
+
+- **RN-US-01** Para usar o sistema é preciso entrar com e-mail e senha.
+- **RN-US-02** Todo usuário tem nome, um e-mail válido, uma senha com pelo menos 6 caracteres e um cargo: administrador, gerente, técnico ou visualizador.
+- **RN-US-03** Um e-mail só pode ter uma conta.
+- **RN-US-04** A entrada vale por uma hora; depois é preciso entrar de novo.
+- **RN-US-05** Um usuário inativo não entra.
 
 ## Equipamentos
 
-### RN-EQ-001 — Listagem de equipamentos
-
-O sistema deve permitir consultar todos os equipamentos cadastrados. Quando
-não houver equipamentos, a consulta deve retornar uma lista vazia.
-
-### RN-EQ-002 — Cadastro de equipamento
-
-Para cadastrar um equipamento, o usuário deve informar:
-
-- número de patrimônio formatado em "PAT-0000";
-- identificador da categoria maior que zero;
-- identificador do responsável maior que zero.
-
-Se algum dado não atender a essas condições, o cadastro deve ser rejeitado.
-
-### RN-EQ-003 — Identificação do equipamento
-
-Ao cadastrar um equipamento, o sistema deve gerar seu identificador
-automaticamente. O identificador é formado a partir da quantidade atual de
-registros mais um; portanto, não é informado pelo usuário.
-
-### RN-EQ-004 — Consulta de equipamento
-
-O usuário deve conseguir consultar um equipamento pelo seu identificador.
-Quando o identificador não existir, o sistema deve informar que o equipamento
-não foi encontrado.
-
-### RN-EQ-005 — Atualização de equipamento
-
-O usuário pode atualizar apenas os dados que deseja alterar. Os campos não
-enviados devem permanecer com os valores anteriores.
-
-No estado atual do sistema, os campos da atualização são opcionais e não
-repetem as validações de tamanho, formato de data e valor positivo aplicadas
-no cadastro. Essa diferença deve ser confirmada como regra ou corrigida na
-implementação.
-
-### RN-EQ-006 — Exclusão de equipamento
-
-O usuário pode excluir um equipamento existente pelo seu identificador. Se o
-identificador não existir, o sistema deve informar que o equipamento não foi
-encontrado.
-
-### RN-EQ-007 — Dados apresentados nas respostas
-
-As respostas de equipamento devem apresentar, além dos identificadores, o
-nome da categoria e o nome do responsável. Esses nomes são exigidos pelo
-modelo de resposta, mas não são preenchidos pelo controller de equipamentos;
-essa integração ainda precisa ser definida ou implementada.
+- **RN-EQ-01** Cada pessoa vê, altera e exclui somente os equipamentos que ela mesma cadastrou.
+- **RN-EQ-02** Somente administrador ou gerente cadastra e altera equipamentos.
+- **RN-EQ-03** Todo equipamento tem nome, descrição, data de aquisição, número de patrimônio, status e categoria.
+- **RN-EQ-04** O número de patrimônio é guardado no formato `PAT-...` e não se repete.
+- **RN-EQ-05** O status de um equipamento é Ativo, Em Manutenção ou Inativo.
+- **RN-EQ-06** A categoria escolhida precisa existir.
+- **RN-EQ-07** Um equipamento que tem manutenções não pode ser excluído.
+- **RN-EQ-08** A busca encontra o equipamento pelo nome ou pelo patrimônio, e pode ser filtrada por categoria e status.
 
 ## Manutenções
 
-### RN-MAN-001 — Listagem de manutenções
+- **RN-MAN-01** Cada pessoa vê, altera e exclui somente as manutenções que ela mesma abriu.
+- **RN-MAN-02** Somente administrador ou técnico abre e altera manutenções.
+- **RN-MAN-03** Toda manutenção é de um equipamento que existe.
+- **RN-MAN-04** A manutenção é Preventiva ou Corretiva.
+- **RN-MAN-05** O status de uma manutenção é Pendente, Em Andamento ou Concluída.
+- **RN-MAN-06** Uma manutenção Corretiva precisa descrever o problema.
+- **RN-MAN-07** O custo não pode ser menor que o mínimo do tipo (hoje, zero).
+- **RN-MAN-08** A data de conclusão não pode ser anterior à data de abertura.
+- **RN-MAN-09** Uma manutenção concluída precisa ter a data de conclusão.
+- **RN-MAN-10** Ao encerrar uma manutenção, ela passa a Concluída, o equipamento volta a Ativo, o responsável é avisado e o encerramento fica registrado no histórico.
 
-O sistema deve permitir consultar todas as manutenções cadastradas. Quando
-não houver manutenções, a consulta deve retornar uma lista vazia.
+## Onde cada regra está
 
-### RN-MAN-002 — Cadastro de manutenção
-
-Para cadastrar uma manutenção, o usuário deve informar:
-
-- identificador do equipamento maior que zero;
-- identificador do responsável maior que zero;
-
-Se algum dado não atender a essas condições, o cadastro deve ser rejeitado.
-
-### RN-MAN-003 — Identificação da manutenção
-
-Ao cadastrar uma manutenção, o sistema deve gerar seu identificador
-automaticamente. O identificador é formado a partir da quantidade atual de
-registros mais um; portanto, não é informado pelo usuário.
-
-### RN-MAN-004 — Consulta de manutenção
-
-O usuário deve conseguir consultar uma manutenção pelo seu identificador.
-Quando o identificador não existir, o sistema deve informar que a manutenção
-não foi encontrada.
-
-### RN-MAN-005 — Atualização de manutenção
-
-O usuário pode atualizar apenas os dados que deseja alterar. Os campos não
-enviados devem permanecer com os valores anteriores.
-
-No estado atual do sistema, os campos da atualização são opcionais e não
-repetem as validações de descrição, status, tipo, custo positivo e formato de
-data aplicadas no cadastro. A atualização também aceita o nome do equipamento
-e o nome do responsável, embora esses nomes não façam parte dos dados de
-entrada do cadastro. Essas diferenças devem ser confirmadas como regra ou
-corrigidas na implementação.
-
-### RN-MAN-006 — Exclusão de manutenção
-
-O usuário pode excluir uma manutenção existente pelo seu identificador. Se o
-identificador não existir, o sistema deve informar que a manutenção não foi
-encontrada.
-
-### RN-MAN-007 — Dados apresentados nas respostas
-
-As respostas de manutenção devem apresentar o nome do equipamento e o nome do
-responsável, além dos respectivos identificadores. Esses nomes são exigidos
-pelo modelo de resposta, mas não são preenchidos pelo controller de
-manutenções; essa integração ainda precisa ser definida ou implementada.
-
-## Regras e decisões que podem ser definidas posteriormente
-
-1. impedir o cadastro de uma manutenção quando o equipamento informado não
-   existir;
-2. impedir o cadastro ou a atualização quando o responsável ou a categoria
-   não existirem;
-3. definir se um equipamento com manutenções pode ser excluído;
-4. definir valores permitidos para status e tipo, em vez de aceitar qualquer
-   texto com o tamanho mínimo;
-5. impedir que a data de conclusão seja anterior à data de abertura;
-6. impedir custos inválidos ou definir regras para arredondamento e moeda;
-7. garantir que os identificadores nunca sejam reutilizados após uma
-   exclusão;
-8. substituir o armazenamento em listas na memória por um banco de dados
-   persistente.
-
-## Estado das regras para a entrega de Programação III
-
-| Grupo | Evidência principal | Estado |
-|---|---|---|
-| Cadastro e consulta de equipamentos | `equipamentos/schemas.py`, `equipamentos/service.py`, `equipamentos/repository.py` | Implementado |
-| Busca e filtros de equipamentos | `equipamentos/controller.py` e `equipamentos/repository.py` | Implementado |
-| Cadastro e consulta de manutenções | `manutencoes/schemas.py`, `manutencoes/service.py`, `manutencoes/repository.py` | Implementado |
-| Tipos e regras de manutenção | `manutencoes/policies.py` e `manutencoes/regras.json` | Implementado parcialmente |
-| Permissões por cargo | `equipamentos/policies.py`, `manutencoes/policies.py`, `tests/test_policies.py` | Implementado e testado |
-| Encerramento de manutenção | `manutencoes/facade.py` | Implementado; falta teste específico do fluxo completo |
-| Relação equipamento/manutenção/responsável | models, repositories e schemas relacionados | Implementado parcialmente |
-| Regras listadas como decisões futuras | seção anterior deste documento | Pendente de decisão funcional |
-
-Os identificadores `RN-EQ-*` e `RN-MAN-*` são a convenção do projeto para tornar as regras rastreáveis. Eles cumprem a mesma função dos códigos curtos solicitados pela disciplina e devem ser usados nos commits, testes e diário quando uma regra for alterada.
+| Regras | Código |
+|---|---|
+| RN-US-01 a 05 | `backend/app/auth.py`, `backend/app/usuarios/` |
+| RN-EQ-02 e RN-MAN-02 | `backend/app/permissoes.py` |
+| RN-EQ-01, 04, 06 e 07 | `backend/app/equipamentos/service.py` |
+| RN-EQ-03 e 05, RN-MAN-04 e 05 | `schemas.py` de cada entidade |
+| RN-EQ-08 | `backend/app/equipamentos/repository.py` |
+| RN-MAN-01 e 03 | `backend/app/manutencoes/service.py` |
+| RN-MAN-06 a 09 | `backend/app/manutencoes/regras.py` e `regras.json` |
+| RN-MAN-10 | `backend/app/manutencoes/facade.py` e `backend/app/observer/` |

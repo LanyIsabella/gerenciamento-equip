@@ -49,14 +49,49 @@ criar nova funcionalidade.
 - **Alternativas descartadas:** colocar `if` de cargo em cada endpoint ou Service.
 - **Evidência:** `backend/app/equipamentos/policies.py`, `backend/app/manutencoes/policies.py` e `backend/tests/test_policies.py`.
 - **Pendência:** registrar uma prova de extensão em que uma nova política seja adicionada sem editar o consumidor.
+- **Revisão (encontro 15):** estas classes foram removidas e os arquivos `policies.py` não existem mais. Ver "Encontro 15", no fim.
 
 ### Factory de regras de manutenção
 
 - **Problema:** regras de preventiva e corretiva variam conforme o tipo da manutenção.
 - **Decisão:** carregar regras de `manutencoes/regras.json` e selecionar a configuração por `FabricaPoliticaTipoManutencao`.
 - **Alternativa descartada:** espalhar números e condições de cada tipo no Service.
-- **Evidência:** `backend/app/manutencoes/policies.py` e `backend/app/manutencoes/regras.json`.
+- **Evidência:** `backend/app/manutencoes/regras.py` e `backend/app/manutencoes/regras.json`.
 - **Evidência atualizada:** `FabricaPoliticaTipoManutencao` cria objetos concretos `RegrasManutencaoPreventiva` e `RegrasManutencaoCorretiva`; `backend/tests/test_manutencao_policies.py` verifica os tipos criados.
+- **Revisão:** ver "Encontros 07 e 08", abaixo.
+
+### Encontros 07 e 08 — Strategy e Factory Method nas regras de manutenção
+
+- **Antes:** as classes de cada tipo estavam vazias e quem decidia era uma função com `if` sobre um dicionário de configuração:
+
+```python
+# policies.py
+class RegrasManutencaoPreventiva(RegrasTipoManutencao):
+    pass
+
+# regras.py
+if regras_tipo.get("exige_descricao", False) and not dados.get("descricao"):
+    raise RegraManutencaoInvalida(...)
+```
+
+- **Depois:** em `manutencoes/regras.py`, cada tipo valida a manutenção do seu jeito (`validar`) e sabe se criar (`criar`). O service pede a regra e chama `validar`, sem saber qual classe respondeu:
+
+```python
+regras = FabricaPoliticaTipoManutencao.criar(self.regras, dados["tipo"])
+regras.validar(dados)
+```
+
+- **O que ficou mais fácil:** a regra de cada tipo está num lugar só, e a da Corretiva não depende de um `if` genérico.
+- **O que ficou mais complicado:** são duas classes parecidas, que repetem a leitura do custo mínimo e da data de conclusão.
+- **Um `if` bastaria?** Com apenas dois tipos fixos, um `if` também resolveria. O ganho está em cada classe carregar só as chaves de que precisa.
+- **Prova do Factory Method:** a Corretiva passou a nascer com a chave `exige_descricao`. A função que escolhe não mudou:
+
+```text
+ backend/app/manutencoes/regras.py         | 4 +++-
+ backend/tests/test_manutencao_policies.py | 1 +
+```
+
+- **Prova de extensão do Strategy: pendente.** O sistema tem somente os tipos Preventiva e Corretiva. Criar um terceiro apenas para a prova seria código para um futuro que não chegou (encontro 15).
 
 ### Facade de encerramento
 
@@ -90,4 +125,83 @@ Observer foi aplicado ao evento real de encerramento de manutenção. O publicad
 
 ### Evidência de testes
 
-A suíte Python deve ser executada com `poetry run pytest -q`. A regra pura `validar_regras_manutencao` foi extraída para `backend/app/manutencoes/regras.py` e possui testes de limites em `backend/tests/test_manutencao_regras.py`. Ao trocar temporariamente `<` por `<=`, o teste do custo exatamente no limite produziu `1 failed, 4 passed`; após a restauração, a linha de base voltou a ser de 22 testes aprovados.
+A suíte Python deve ser executada com `poetry run pytest -q`. As regras de manutenção em `backend/app/manutencoes/regras.py` não acessam banco nem HTTP e têm testes dos dois lados de cada limite em `backend/tests/test_manutencao_regras.py`.
+
+Prova do vermelho: ao trocar temporariamente `custo < custo_minimo` por `custo <= custo_minimo`, a suíte das regras produziu `5 failed, 6 passed` (entre eles `test_custo_no_limite_minimo_e_aceito`). Após a restauração, os 48 testes do backend voltaram a passar.
+
+## Encontro 9 — o que a Facade simplificou, e a prova
+
+- **Para quem simplificou:** para a rota `PATCH /manutencoes/{id}/encerrar`. Ela chama só `facade.executar` e não conhece o service de manutenção, o publicador nem o histórico.
+- **Com honestidade:** hoje a rota é o único cliente da fachada.
+- **A fachada não decide nada:** só chama as peças, na ordem.
+- **Prova:** um passo novo (gravar o encerramento em `encerramentos.txt`) entrou mexendo na fachada e na montagem. O controller não aparece:
+
+```text
+ .gitignore                              |  1 +
+ backend/app/manutencoes/dependencias.py |  2 ++
+ backend/app/manutencoes/facade.py       |  7 +++++++
+ backend/app/manutencoes/historico.py    | 20 ++++++++++++++++++++
+ backend/tests/test_facade.py            | 23 ++++++++++++++++++++++-
+```
+
+## Encontro 11 — por que Observer, e não uma chamada direta
+
+- **Antes** (`git show 49ae4aa~1:backend/app/manutencoes/facade.py`): a fachada chamava direto o service de equipamento. Cada nova reação ao encerramento abriria a fachada.
+- **Por que Observer:** há mais de uma parte interessada (liberar o equipamento, registrar no log, avisar o responsável) e a lista muda.
+- **Se fosse um interessado só, que nunca muda,** a chamada direta bastaria.
+- **Prova:** o interessado `AvisarResponsavel` entrou sem abrir `avisos.py`, onde está quem anuncia:
+
+```text
+ backend/app/manutencoes/dependencias.py   |  2 ++
+ backend/app/observer/aviso_responsavel.py | 14 ++++++++++++++
+ backend/tests/test_aviso_responsavel.py   | 14 ++++++++++++++
+```
+
+## Encontro 12 — o que estava difícil de testar
+
+- **Difícil:** a regra de manutenção era um método do service (`_validar_regras_tipo`). Para testar um único limite de custo, era preciso montar o service com três repositories.
+- **O que isso revelou:** a regra estava misturada com a coordenação do caso de uso, que depende do banco.
+- **Depois:** a regra foi para `manutencoes/regras.py`, onde recebe os dados e aceita ou recusa. O teste passa só os valores.
+
+## Encontro 15 — quando o padrão é o problema
+
+### Análise
+
+| Abstração | Implementações | Quem chama | Regra própria | Mudança chegou? | Decisão |
+|---|---|---|---|---|---|
+| `PoliticaCriacaoEquipamento` | uma | só o service de equipamentos | sim | não | remover |
+| `PoliticaManutencao` | uma | só o service de manutenções | sim | não | remover |
+| Strategy das regras de manutenção | duas | service de manutenções | sim | não há terceiro tipo | manter (encontro 7) |
+| Repository e Service | — | controllers | sim | — | manter (camadas) |
+
+Três das quatro respostas das classes de política indicavam custo sem retorno.
+
+### Antes e depois
+
+```python
+# antes: uma classe por entidade, injetada no service
+self.politica = politica or PoliticaCriacaoEquipamento()
+self.politica.validar(usuario_atual)
+
+# depois: uma função em app/permissoes.py
+exigir_cargo(usuario_atual, CARGOS_DE_EQUIPAMENTO, ResponsavelEquipamentoInvalido)
+```
+
+- **Motivo:** cada classe tinha uma única versão e ninguém a trocava. Eram duas classes iguais, mudando só os cargos.
+- **Nada se perdeu:** os mesmos casos de cargo continuam em `tests/test_policies.py`. Saiu apenas o teste que injetava uma política falsa, porque testava a própria abstração removida (de 50 para 49 testes).
+- **Diff:** 7 arquivos, 40 linhas acrescentadas e 129 removidas.
+
+### Um caso de Singleton no projeto
+
+`settings = Settings()` em `config.py` e `engine` em `database.py` são objetos únicos, criados na importação e usados de qualquer lugar.
+
+- **O que cobra:** para os testes usarem outro banco, `backend/conftest.py` precisa definir `DATABASE_URL` **antes** de importar a aplicação. Se a ordem mudar, o teste usa o banco errado.
+- **Por que foi mantido:** a aplicação precisa de uma só conexão configurada, e as rotas recebem a sessão por `Depends(get_db)`, que pode ser substituída.
+
+## Programação para Web III — aplicativo e publicação
+
+- **Listas:** passaram a usar `FutureBuilder` e `ListView.builder`. O erro de carregar a lista é separado do erro de uma operação: uma exclusão recusada mostra a faixa e mantém a lista na tela.
+- **Depois de cada operação** a lista é pedida de novo à API, que é quem tem os dados.
+- **Chave de autenticação:** o valor padrão saiu do código. Sem `AUTH_SECRET` a API não sobe.
+- **Dockerfile na raiz:** o `pyproject.toml` fica na raiz do repositório, por isso a imagem é construída a partir dela.
+- **Pastas:** os arquivos `__innit__.py`, com erro de digitação, viraram `__init__.py`.

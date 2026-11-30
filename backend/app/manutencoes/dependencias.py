@@ -1,6 +1,7 @@
 from app.database import get_db
 from app.equipamentos.repository import EquipamentoRepository
 from app.equipamentos.service import AtualizarEquipamentoService
+from app.observer.aviso_responsavel import AvisarResponsavel
 from app.observer.avisos import (
     LiberarEquipamentoAoEncerrar,
     PublicadorManutencaoEncerrada,
@@ -12,6 +13,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from .facade import EncerrarManutencaoFacade
+from .historico import HistoricoDeEncerramentos
 from .repository import ManutencaoRepository
 from .service import (
     ApagarManutencaoService,
@@ -22,20 +24,18 @@ from .service import (
 )
 
 
-# Código anterior, antes da Injeção de Dependência:
+# ANTES - Injeção de Dependência (ilustração: este código não existiu no projeto)
 #
 # def encerrar(id_manutencao, dados):
-#     session = SessionLocal()
-#     manutencao_service = AtualizarManutencaoService(
-#         ManutencaoRepository(session),
-#         EquipamentoRepository(session),
-#         UsuarioRepository(session),
-#     )
-#     return EncerrarManutencaoFacade(manutencao_service, ...).executar(...)
+#     with SessionLocal() as session:
+#         service = AtualizarManutencaoService(
+#             ManutencaoRepository(session),
+#             EquipamentoRepository(session),
+#             UsuarioRepository(session),
+#         )
+#         ...
 #
-# A montagem manual espalhava criação de objetos e sessões pelos endpoints.
-# Isso não era funcional para controlar o ciclo de vida das dependências e
-# substituir componentes durante os testes.
+# Problema: a montagem das peças ficaria espalhada pelas rotas.
 def obter_repositorio(session: Session = Depends(get_db)) -> ManutencaoRepository:
     return RepositorioComLog(ManutencaoRepository(session))
 
@@ -79,6 +79,7 @@ def obter_facade_encerramento(deps=Depends(_dependencias)):
         [
             LiberarEquipamentoAoEncerrar(equipamento_service),
             RegistrarEncerramentoNoLog(),
+            AvisarResponsavel(),
         ]
     )
     return EncerrarManutencaoFacade(
@@ -88,4 +89,5 @@ def obter_facade_encerramento(deps=Depends(_dependencias)):
             usuario_repositorio,
         ),
         publicador=publicador,
+        historico=HistoricoDeEncerramentos(),
     )

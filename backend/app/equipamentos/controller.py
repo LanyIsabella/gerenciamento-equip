@@ -17,6 +17,19 @@ from .service import (
     ListarEquipamentosService,
 )
 
+# ANTES - Service Layer (código real: antes do commit 5e8593f, equipamentos/controller.py)
+#
+# equipamentos: list[dict] = []
+#
+# @router.get("/{id_equipamento}")
+# def buscar(id_equipamento: int):
+#     for p in equipamentos:
+#         if p["id"] == id_equipamento:
+#             return p
+#     raise HTTPException(status_code=404, detail="Equipamento não encontrado")
+#
+# Problema: o controller guardava os dados, procurava e decidia o erro, tudo
+# junto.
 router = APIRouter(prefix="/equipamentos", tags=["Equipamentos"])
 
 
