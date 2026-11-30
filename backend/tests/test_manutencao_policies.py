@@ -29,3 +29,4 @@ def test_factory_method_cria_a_regra_concreta_do_tipo():
     assert isinstance(corretiva, RegrasManutencaoCorretiva)
     assert preventiva.custo_minimo == 100
     assert corretiva.custo_minimo == 50
+    assert corretiva.exige_descricao is True

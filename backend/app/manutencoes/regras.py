@@ -72,18 +72,20 @@ class RegrasManutencaoPreventiva(RegrasTipoManutencao):
 class RegrasManutencaoCorretiva(RegrasTipoManutencao):
     custo_minimo: float
     exige_data_conclusao: bool
+    exige_descricao: bool
 
     @classmethod
     def criar(cls, valores: dict) -> RegrasManutencaoCorretiva:
         return cls(
             custo_minimo=valores.get("custo_minimo", 0),
             exige_data_conclusao=valores.get("exige_data_conclusao_ao_concluir", False),
+            exige_descricao=valores.get("exige_descricao", False),
         )
 
     def validar(self, dados: dict) -> None:
         _validar_custo(dados, self.custo_minimo)
         _validar_datas(dados, self.exige_data_conclusao)
-        if not dados.get("descricao"):
+        if self.exige_descricao and not dados.get("descricao"):
             raise RegraManutencaoInvalida(
                 "Manutenção corretiva exige uma descrição do problema"
             )
