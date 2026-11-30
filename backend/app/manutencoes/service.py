@@ -4,8 +4,8 @@ from .erros import (
     RegraManutencaoInvalida,
     ResponsavelManutencaoNaoEncontrado,
 )
-from .policies import FabricaPoliticaTipoManutencao, PoliticaManutencao, carregar_regras
-from .regras import validar_regras_manutencao
+from .policies import PoliticaManutencao
+from .regras import FabricaPoliticaTipoManutencao, carregar_regras
 
 
 # Código anterior, antes do Service Layer:
@@ -53,11 +53,8 @@ class _BaseManutencaoService:
                 "O tipo da manutenção deve ser informado"
             )
 
-        regras = FabricaPoliticaTipoManutencao.criar(
-            self.regras,
-            dados["tipo"],
-        )
-        validar_regras_manutencao(dados, regras)
+        regras = FabricaPoliticaTipoManutencao.criar(self.regras, dados["tipo"])
+        regras.validar(dados)
 
 
 class CadastroManutencaoService(_BaseManutencaoService):

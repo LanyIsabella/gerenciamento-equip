@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 from app.manutencoes.erros import RegraManutencaoInvalida
-from app.manutencoes.regras import validar_regras_manutencao
+from app.manutencoes.regras import FabricaPoliticaTipoManutencao
 
 REGRAS_PREVENTIVA = {
     "custo_minimo": 100,
@@ -29,7 +29,8 @@ def dados_base(**alteracoes):
 
 
 def validar(dados, valores):
-    validar_regras_manutencao(dados, valores)
+    config = {"manutencoes": {"tipos": {dados["tipo"]: valores}}}
+    FabricaPoliticaTipoManutencao.criar(config, dados["tipo"]).validar(dados)
 
 
 def test_custo_no_limite_minimo_e_aceito():
@@ -84,3 +85,10 @@ def test_corretiva_exige_descricao():
 
 def test_preventiva_nao_exige_descricao():
     validar(dados_base(descricao=""), REGRAS_PREVENTIVA)
+
+
+def test_tipo_desconhecido_e_recusado():
+    config = {"manutencoes": {"tipos": {}}}
+
+    with pytest.raises(RegraManutencaoInvalida):
+        FabricaPoliticaTipoManutencao.criar(config, "Outro")
