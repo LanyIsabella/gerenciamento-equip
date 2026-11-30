@@ -55,8 +55,42 @@ criar nova funcionalidade.
 - **Problema:** regras de preventiva e corretiva variam conforme o tipo da manutenção.
 - **Decisão:** carregar regras de `manutencoes/regras.json` e selecionar a configuração por `FabricaPoliticaTipoManutencao`.
 - **Alternativa descartada:** espalhar números e condições de cada tipo no Service.
-- **Evidência:** `backend/app/manutencoes/policies.py` e `backend/app/manutencoes/regras.json`.
+- **Evidência:** `backend/app/manutencoes/regras.py` e `backend/app/manutencoes/regras.json`.
 - **Evidência atualizada:** `FabricaPoliticaTipoManutencao` cria objetos concretos `RegrasManutencaoPreventiva` e `RegrasManutencaoCorretiva`; `backend/tests/test_manutencao_policies.py` verifica os tipos criados.
+- **Revisão:** ver "Encontros 07 e 08", abaixo.
+
+### Encontros 07 e 08 — Strategy e Factory Method nas regras de manutenção
+
+- **Antes:** as classes de cada tipo estavam vazias e quem decidia era uma função com `if` sobre um dicionário de configuração:
+
+```python
+# policies.py
+class RegrasManutencaoPreventiva(RegrasTipoManutencao):
+    pass
+
+# regras.py
+if regras_tipo.get("exige_descricao", False) and not dados.get("descricao"):
+    raise RegraManutencaoInvalida(...)
+```
+
+- **Depois:** em `manutencoes/regras.py`, cada tipo valida a manutenção do seu jeito (`validar`) e sabe se criar (`criar`). O service pede a regra e chama `validar`, sem saber qual classe respondeu:
+
+```python
+regras = FabricaPoliticaTipoManutencao.criar(self.regras, dados["tipo"])
+regras.validar(dados)
+```
+
+- **O que ficou mais fácil:** a regra de cada tipo está num lugar só, e a da Corretiva não depende de um `if` genérico.
+- **O que ficou mais complicado:** são duas classes parecidas, que repetem a leitura do custo mínimo e da data de conclusão.
+- **Um `if` bastaria?** Com apenas dois tipos fixos, um `if` também resolveria. O ganho está em cada classe carregar só as chaves de que precisa.
+- **Prova do Factory Method:** a Corretiva passou a nascer com a chave `exige_descricao`. A função que escolhe não mudou:
+
+```text
+ backend/app/manutencoes/regras.py         | 4 +++-
+ backend/tests/test_manutencao_policies.py | 1 +
+```
+
+- **Prova de extensão do Strategy: pendente.** O sistema tem somente os tipos Preventiva e Corretiva. Criar um terceiro apenas para a prova seria código para um futuro que não chegou (encontro 15).
 
 ### Facade de encerramento
 
@@ -90,4 +124,6 @@ Observer foi aplicado ao evento real de encerramento de manutenção. O publicad
 
 ### Evidência de testes
 
-A suíte Python deve ser executada com `poetry run pytest -q`. A regra pura `validar_regras_manutencao` foi extraída para `backend/app/manutencoes/regras.py` e possui testes de limites em `backend/tests/test_manutencao_regras.py`. Ao trocar temporariamente `<` por `<=`, o teste do custo exatamente no limite produziu `1 failed, 4 passed`; após a restauração, a linha de base voltou a ser de 22 testes aprovados.
+A suíte Python deve ser executada com `poetry run pytest -q`. As regras de manutenção em `backend/app/manutencoes/regras.py` não acessam banco nem HTTP e têm testes dos dois lados de cada limite em `backend/tests/test_manutencao_regras.py`.
+
+Prova do vermelho: ao trocar temporariamente `custo < custo_minimo` por `custo <= custo_minimo`, a suíte das regras produziu `5 failed, 6 passed` (entre eles `test_custo_no_limite_minimo_e_aceito`). Após a restauração, os 48 testes do backend voltaram a passar.
